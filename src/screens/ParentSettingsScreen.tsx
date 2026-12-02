@@ -23,7 +23,7 @@ import {
 import { generateParentGate } from '../services/quiz';
 // Firebase を読みこまない軽い部分だけ（本体は loadHuntBackend が、使うときに読みこむ）
 import { loadHuntBackend } from '../games/sagashimono/hunt/backend';
-import { hasHuntSession, noteHuntSession } from '../games/sagashimono/hunt/sync';
+import { hasHuntSession, noteHuntSession, setPendingHuntJob } from '../games/sagashimono/hunt/sync';
 
 interface Props {
   onClose: () => void;
@@ -59,6 +59,8 @@ export function ParentSettingsScreen({ onClose, onProfilesChanged }: Props) {
     try {
       await (await loadHuntBackend()).logout();
       noteHuntSession(false);
+      // 作りかけを待つ印も消す（ほかのアカウントで入っても、前の人の仕事を待たない）
+      setPendingHuntJob(null);
       setHuntSigned(false);
       setHuntNote('ログアウトしました');
     } catch {

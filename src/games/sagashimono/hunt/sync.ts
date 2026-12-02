@@ -16,6 +16,8 @@ export const HUNT_SIGNED_KEY = 'sagashimono_hunt_signed';
 // この端末で消した、AI で作ったパズルの ID（まだサーバーから消していないもの）
 export const HUNT_DELETED_KEY = 'sagashimono_hunt_deleted';
 const DELETED_MAX = 200;
+// つくる画面の、作りかけの仕事の ID（画面を離れても、もどってきたら続きを待てるように。空 = 無し）
+export const HUNT_JOB_KEY = 'sagashimono_hunt_job';
 
 export interface SyncDeps {
   kv: KeyValue;
@@ -26,6 +28,11 @@ export interface SyncDeps {
 const local = (): KeyValue => window.localStorage;
 export const hasHuntSession = (kv: KeyValue = local()): boolean => kv.getItem(HUNT_SIGNED_KEY) === '1';
 export const noteHuntSession = (signed: boolean, kv: KeyValue = local()): void => kv.setItem(HUNT_SIGNED_KEY, signed ? '1' : '0');
+
+export const pendingHuntJob = (kv: KeyValue = local()): string | null => kv.getItem(HUNT_JOB_KEY) || null;
+export const setPendingHuntJob = (jobId: string | null, kv: KeyValue = local()): void => kv.setItem(HUNT_JOB_KEY, jobId ?? '');
+// この端末で消した（まだサーバーから消していない）パズルか
+export const isHuntDeleted = (puzzleId: string, kv: KeyValue = local()): boolean => readDeleted(kv).includes(puzzleId);
 
 function readDeleted(kv: KeyValue): string[] {
   try {
@@ -59,7 +66,12 @@ async function run(backend: HuntBackend, deps: SyncDeps): Promise<number> {
       added += 1;
     }
     // できた仕事は、見た印を付ける。できなかった仕事は、つくる画面が「できなかった」と知らせるまで残す
-    for (const job of await backend.openJobs()) if (outcomeOf(job).state === 'made') await backend.ack(job.id);
+    for (const job of await backend.openJobs()) {
+      if (outcomeOf(job).state !== 'made') continue;
+      await backend.ack(job.id);
+      // つくる画面が待っていた仕事なら、もう待たなくてよい（絵は、いま取りこんだ）
+      if (pendingHuntJob(deps.kv) === job.id) setPendingHuntJob(null, deps.kv);
+    }
   } catch {
     // つながらない・断られた: 取りこめた分だけで終わる
   }

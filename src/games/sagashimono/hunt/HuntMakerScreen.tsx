@@ -7,13 +7,11 @@ import type { HuntBackend, HuntErrorCode } from './backend';
 import { INITIAL, stepOf } from './flow';
 import type { HuntFlow } from './flow';
 import { DRESSUP_URL, HUNT_TEXT as T, HUNT_THEMES, huntErrorText } from './strings';
-import { noteHuntSession } from './sync';
+import { isHuntDeleted, noteHuntSession, pendingHuntJob, setPendingHuntJob } from './sync';
 import { huntPuzzleId, toCustomPuzzle } from './toPuzzle';
 import { HUNT_THEME_MAX, outcomeOf } from './wire';
 import './hunt.css';
 
-// 作りかけの仕事（画面を離れても、もどってきたら続きを待てるように）
-const JOB_KEY = 'sagashimono_hunt_job';
 const POLL_MS = 3000;
 
 interface Props {
@@ -27,7 +25,7 @@ interface Props {
  * チケット・生成・保存は、きせかえゲームと同じサーバーが決める（backend.ts）
  */
 export function HuntMakerScreen({ onBack, onPlay }: Props) {
-  const [flow, setFlow] = useState<HuntFlow>(() => ({ ...INITIAL, jobId: localStorage.getItem(JOB_KEY) }));
+  const [flow, setFlow] = useState<HuntFlow>(() => ({ ...INITIAL, jobId: pendingHuntJob() }));
   const [notice, setNotice] = useState<string | null>(null); // その場に出す、失敗の文
   const [busy, setBusy] = useState(false); // サーバーの返事を待っている（連打で 2 回たのまない）
   const [chip, setChip] = useState<number | null>(null);
@@ -44,8 +42,7 @@ export function HuntMakerScreen({ onBack, onPlay }: Props) {
   const patch = useCallback((change: Partial<HuntFlow>) => setFlow((prev) => ({ ...prev, ...change })), []);
   const setJob = useCallback(
     (jobId: string | null) => {
-      if (jobId) localStorage.setItem(JOB_KEY, jobId);
-      else localStorage.removeItem(JOB_KEY);
+      setPendingHuntJob(jobId);
       patch({ jobId });
     },
     [patch],
@@ -95,14 +92,19 @@ export function HuntMakerScreen({ onBack, onPlay }: Props) {
         if (outcome.state === 'made') {
           const puzzleId = huntPuzzleId(outcome.itemId);
           let puzzle = await getCustomPuzzle(puzzleId);
-          if (!puzzle) {
-            const item = (await backend.items()).find((i) => i.id === outcome.itemId);
-            if (!item) throw new HuntError('unknown');
+          const item = puzzle ? null : (await backend.items()).find((i) => i.id === outcome.itemId);
+          // もう取りこんで、消したあと（端末で消した・サーバーからも消えた）: 待つのをやめる（消した絵を、また取りこまない）
+          if (!puzzle && (!item || isHuntDeleted(puzzleId))) {
+            await backend.ack(jobId).catch(() => undefined);
+            if (!stop) setJob(null);
+            return;
+          }
+          if (!puzzle && item) {
             puzzle = toCustomPuzzle(item, await backend.picture(item.id));
             await saveCustomPuzzle(puzzle);
           }
           await backend.ack(jobId).catch(() => undefined);
-          if (stop) return;
+          if (stop || !puzzle) return;
           setNotice(null);
           patch({ result: { state: 'made', puzzleId, name: puzzle.name, image: puzzle.imageData } });
           return;
@@ -247,7 +249,15 @@ export function HuntMakerScreen({ onBack, onPlay }: Props) {
               <button className="hunt-primary" disabled={!ready || busy} onClick={handleGate}>
                 {T.gateOpen}
               </button>
-              <button className="hunt-secondary" onClick={() => patch({ gate: false })}>
+              <button
+                className="hunt-secondary"
+                onClick={() => {
+                  // ログインの窓が、閉じても返事をくれない端末でも、やり直せるように
+                  busyRef.current = false;
+                  setBusy(false);
+                  patch({ gate: false });
+                }}
+              >
                 {T.back}
               </button>
             </div>

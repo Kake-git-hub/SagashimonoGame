@@ -5,7 +5,7 @@ import { HuntError } from './backend';
 import { createFakeTransport } from './fakeTransport';
 import type { KeyValue } from './fakeTransport';
 import { createRemoteBackend } from './remoteBackend';
-import { HUNT_SIGNED_KEY, hasHuntSession, noteHuntDeleted, noteHuntSession, syncHunt } from './sync';
+import { HUNT_JOB_KEY, HUNT_SIGNED_KEY, hasHuntSession, pendingHuntJob, setPendingHuntJob, noteHuntDeleted, noteHuntSession, syncHunt } from './sync';
 import type { SyncDeps } from './sync';
 import { huntPuzzleId } from './toPuzzle';
 
@@ -69,6 +69,20 @@ describe('syncHunt', () => {
     const { backend, deps } = await setup(1);
     await syncHunt(backend, deps);
     expect(await backend.openJobs()).toEqual([]);
+  });
+  it('見た印を付けた仕事が、つくる画面の作りかけなら、作りかけも消す（あとで、待つ画面に戻って固まらない）', async () => {
+    const { backend, deps, jobIds } = await setup(1);
+    setPendingHuntJob(jobIds[0], deps.kv);
+    expect(pendingHuntJob(deps.kv)).toBe(jobIds[0]);
+    await syncHunt(backend, deps);
+    expect(pendingHuntJob(deps.kv)).toBeNull();
+  });
+  it('ほかの仕事の作りかけは、消さない', async () => {
+    const { backend, deps } = await setup(1);
+    setPendingHuntJob('other', deps.kv);
+    await syncHunt(backend, deps);
+    expect(pendingHuntJob(deps.kv)).toBe('other');
+    expect(deps.kv.getItem(HUNT_JOB_KEY)).toBe('other');
   });
   it('ログインしていなければ、何もしない', async () => {
     const { backend, deps, saved } = await setup(1);
