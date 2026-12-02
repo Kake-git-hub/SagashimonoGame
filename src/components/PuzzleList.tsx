@@ -1,12 +1,18 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { PuzzleSummary } from '../types';
 import { fetchPuzzleList, getImageUrl } from '../services/puzzleService';
-import { getAllProgress, deleteCustomPuzzle, resetProgress, exportCustomPuzzleForServer, getCustomPuzzle } from '../services/storageService';
+import { getAllProgress, deleteCustomPuzzle, resetProgress, exportCustomPuzzleForServer, getCustomPuzzle, saveCustomPuzzle } from '../services/storageService';
+// Firebase を読みこまない軽い部分だけ（本体は loadHuntBackend が、使うときに読みこむ）
+import { loadHuntBackend } from '../games/sagashimono/hunt/backend';
+import { hasHuntSession, noteHuntDeleted, syncHunt } from '../games/sagashimono/hunt/sync';
+import { isHuntPuzzleId } from '../games/sagashimono/hunt/toPuzzle';
 import { uploadPuzzleToServer, validateGitHubToken, deleteServerPuzzle } from '../services/githubService';
 
 interface Props {
   onSelectPuzzle: (puzzleId: string) => void;
   onOpenEditor: () => void;
+  // AI で絵を作る画面を開く
+  onOpenHunt: () => void;
   onEditPuzzle: (puzzleId: string) => void;
   onEditServerPuzzle: (puzzleId: string) => void;
   onExit?: () => void; // ホーム画面（ゲーム選択）へ戻る
@@ -15,7 +21,7 @@ interface Props {
   onToggleDevMode: () => void;
 }
 
-export function PuzzleList({ onSelectPuzzle, onOpenEditor, onEditPuzzle, onEditServerPuzzle, onExit, refreshKey, devMode, onToggleDevMode }: Props) {
+export function PuzzleList({ onSelectPuzzle, onOpenEditor, onOpenHunt, onEditPuzzle, onEditServerPuzzle, onExit, refreshKey, devMode, onToggleDevMode }: Props) {
   const [puzzles, setPuzzles] = useState<PuzzleSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,11 +77,25 @@ export function PuzzleList({ onSelectPuzzle, onOpenEditor, onEditPuzzle, onEditS
     loadPuzzles();
   }, [loadPuzzles, refreshKey]);
 
+  // AI で作った絵を、サーバーとそろえる（前にログインした端末だけ。Firebase は、ここで初めて読みこむ）。
+  // 作りかけが終わっていれば、一覧に増える。つながらない・失敗は、何もしない（遊ぶのを止めない）
+  useEffect(() => {
+    if (!hasHuntSession()) return;
+    let alive = true;
+    loadHuntBackend()
+      .then(backend => syncHunt(backend, { kv: window.localStorage, get: getCustomPuzzle, save: saveCustomPuzzle }))
+      .then(added => { if (alive && added > 0) loadPuzzles(); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [loadPuzzles, refreshKey]);
+
   // カスタムパズルの削除
   const handleDeletePuzzle = useCallback(async (e: React.MouseEvent, puzzleId: string, puzzleName: string) => {
     e.stopPropagation();
     if (confirm(`「${puzzleName}」を削除しますか？`)) {
       await deleteCustomPuzzle(puzzleId);
+      // AI で作った絵は、サーバーからも消す（つながったときに。控えに入れておく）
+      noteHuntDeleted(puzzleId);
       loadPuzzles();
     }
   }, [loadPuzzles]);
@@ -262,7 +282,8 @@ export function PuzzleList({ onSelectPuzzle, onOpenEditor, onEditPuzzle, onEditS
   // 全パズルを統合（同名のカスタムパズルは除外）→ ローカルパズルを先頭に
   const allPuzzles = puzzles.filter(p => {
     if (isCustomPuzzle(p.id)) {
-      return !serverPuzzleNames.has(p.name);
+      // AI で作った絵は、名前が同じでも別の絵（「うみのなか」など、かぶりやすい）
+      return isHuntPuzzleId(p.id) || !serverPuzzleNames.has(p.name);
     }
     return true;
   }).sort((a, b) => {
@@ -281,6 +302,9 @@ export function PuzzleList({ onSelectPuzzle, onOpenEditor, onEditPuzzle, onEditS
             </button>
           )}
           <h1 style={styles.title} onClick={handleTitleTap}>🔍 さがしものゲーム</h1>
+          <button style={styles.huntButton} onClick={onOpenHunt}>
+            ✨ えを つくる
+          </button>
           <button style={styles.createButton} onClick={onOpenEditor}>
             ＋ つくる
           </button>
@@ -341,7 +365,7 @@ export function PuzzleList({ onSelectPuzzle, onOpenEditor, onEditPuzzle, onEditS
                   {/* カスタムパズル：編集・削除は常時表示、アップロード・ダウンロードは開発者モードのみ */}
                   {isCustom && (
                     <div style={styles.customPuzzleButtons}>
-                      {devMode && (
+                      {devMode && !isHuntPuzzleId(puzzle.id) && (
                         <>
                           <button 
                             style={styles.uploadButton}
@@ -473,6 +497,19 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#333',
     margin: 0,
     whiteSpace: 'nowrap',
+  },
+  huntButton: {
+    padding: '8px 16px',
+    fontSize: '1rem',
+    fontWeight: 'bold',
+    background: 'linear-gradient(135deg, #ff8a65, #ff5f9e)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '20px',
+    cursor: 'pointer',
+    boxShadow: '0 2px 8px rgba(255, 95, 158, 0.4)',
+    whiteSpace: 'nowrap' as const,
+    flexShrink: 0,
   },
   createButton: {
     padding: '8px 16px',

@@ -21,6 +21,9 @@ import {
   updateProfile,
 } from '../services/profileService';
 import { generateParentGate } from '../services/quiz';
+// Firebase を読みこまない軽い部分だけ（本体は loadHuntBackend が、使うときに読みこむ）
+import { loadHuntBackend } from '../games/sagashimono/hunt/backend';
+import { hasHuntSession, noteHuntSession } from '../games/sagashimono/hunt/sync';
 
 interface Props {
   onClose: () => void;
@@ -49,6 +52,19 @@ export function ParentSettingsScreen({ onClose, onProfilesChanged }: Props) {
   const [settings, setSettings] = useState<AppSettings>(() => getAppSettings());
   const [profiles, setProfiles] = useState<Profile[]>(() => getProfiles());
   const currentId = getCurrentProfile()?.id ?? null;
+  // さがしものの「えを つくる」のログイン（この端末で、ログインしたことがあるか）
+  const [huntSigned, setHuntSigned] = useState(() => hasHuntSession());
+  const [huntNote, setHuntNote] = useState('');
+  const handleHuntLogout = async () => {
+    try {
+      await (await loadHuntBackend()).logout();
+      noteHuntSession(false);
+      setHuntSigned(false);
+      setHuntNote('ログアウトしました');
+    } catch {
+      setHuntNote('ログアウトできませんでした。インターネットにつないで、もう一度ためしてください');
+    }
+  };
 
   const update = (patch: Partial<AppSettings>) => {
     setSettings(prev => {
@@ -258,6 +274,20 @@ export function ParentSettingsScreen({ onClose, onProfilesChanged }: Props) {
               </label>
             ))}
           </div>
+        </section>
+
+        <section style={styles.section}>
+          <h2 style={styles.sectionTitle}>✨ さがしものの「えを つくる」</h2>
+          <p style={styles.note}>
+            チケット 1 枚で、AI が新しい絵とお題を作ります。チケットは「きせかえゲーム」と共通で、同じ Google アカウントでログインして使います。
+            ログインは、さがしものゲームの「✨ えを つくる」から。作った絵は、ログアウトしてもこの端末に残ります。
+          </p>
+          {huntSigned ? (
+            <button onClick={() => void handleHuntLogout()} style={styles.secondaryButton}>ログアウトする</button>
+          ) : (
+            <p style={styles.note}>この端末は、ログインしていません。</p>
+          )}
+          {huntNote && <p style={styles.note}>{huntNote}</p>}
         </section>
 
         <button

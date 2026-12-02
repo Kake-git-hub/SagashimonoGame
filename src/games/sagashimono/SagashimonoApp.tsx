@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { Puzzle, PuzzleSummary, ScreenMode, CustomPuzzle } from '../../types';
 import { fetchPuzzle, fetchPuzzleList, fetchServerPuzzleForEdit } from '../../services/puzzleService';
 import { getCustomPuzzle } from '../../services/storageService';
 import { PuzzleList, GameScreen, PuzzleEditor } from '../../components';
+
+// AI で絵を作る画面（開いたときに初めて読みこむ）
+const HuntMakerScreen = lazy(() => import('./hunt/HuntMakerScreen'));
 
 // 開発者モードのkey
 const DEV_MODE_KEY = 'sagashimono_dev_mode';
@@ -79,6 +82,9 @@ export function SagashimonoApp({ onExit }: Props) {
     setIsServerPuzzleEdit(false);
     setScreen('editor');
   }, []);
+
+  // AI で絵を作る画面を開く
+  const handleOpenHunt = useCallback(() => setScreen('hunt'), []);
 
   // 編集モードでエディタを開く
   const handleEditPuzzle = useCallback(async (puzzleId: string) => {
@@ -171,12 +177,20 @@ export function SagashimonoApp({ onExit }: Props) {
         />
       );
 
+    case 'hunt':
+      return (
+        <Suspense fallback={<div className="loading-screen"><div className="loading-spinner" /><p>よみこみちゅう...</p></div>}>
+          <HuntMakerScreen onBack={handleBackToList} onPlay={handleSelectPuzzle} />
+        </Suspense>
+      );
+
     case 'list':
     default:
       return (
         <PuzzleList
           onSelectPuzzle={handleSelectPuzzle}
           onOpenEditor={handleOpenEditor}
+          onOpenHunt={handleOpenHunt}
           onEditPuzzle={handleEditPuzzle}
           onEditServerPuzzle={handleEditServerPuzzle}
           onExit={onExit}

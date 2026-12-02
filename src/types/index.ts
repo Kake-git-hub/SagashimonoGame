@@ -170,7 +170,7 @@ export function getMarkerPixelSize(size: MarkerSize): number {
 }
 
 // さがしものゲーム内の画面モード
-export type ScreenMode = 'list' | 'game' | 'editor';
+export type ScreenMode = 'list' | 'game' | 'editor' | 'hunt';
 
 // === プラットフォーム（あそびひろば）共通 ===
 

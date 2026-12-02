@@ -69,6 +69,13 @@ const brokenImages = page => page.$$eval('img', imgs => imgs.filter(i => !i.comp
   if (broken.length) ok = false;
   await page.screenshot({ path: `${OUT}/offline-sagashimono-list.png` });
 
+  // えを つくる（本物の Firebase のチャンク）も、オフラインで開いて固まらない（ログイン前の案内が出る）
+  await page.click('button:has-text("えを つくる")');
+  await page.waitForSelector('text=おうちのひとと ログイン', { timeout: 15000 });
+  console.log('offline えを つくる OK（ログインの案内が出る）');
+  await page.click('button[aria-label="もどる"]');
+  await page.waitForSelector('text=パズルをえらんでね', { timeout: 15000 });
+
   await page.click('text=うみのなか');
   await page.waitForTimeout(1500);
   broken = await brokenImages(page);

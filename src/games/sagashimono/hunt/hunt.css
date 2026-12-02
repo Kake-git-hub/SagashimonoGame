@@ -1,0 +1,245 @@
+/* えを つくる（AI で、さがしものの絵とお題を作る画面） */
+.hunt-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #fff7e6 0%, #ffe9f3 100%);
+  color: #4a3728;
+  overflow: hidden;
+}
+.hunt-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 14px) 10px calc(env(safe-area-inset-left) + 14px);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.hunt-back {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: #ffd9a8;
+  color: #4a3728;
+  font-size: 22px;
+  font-weight: bold;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.hunt-title {
+  flex: 1;
+  margin: 0;
+  font-size: 1.3rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hunt-tickets {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid #ffb74d;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.hunt-main {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 16px);
+}
+.hunt-card {
+  width: 100%;
+  max-width: 440px;
+  margin: auto 0;
+  padding: 22px 18px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.hunt-card-wide {
+  max-width: 640px;
+}
+.hunt-lead {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: bold;
+  line-height: 1.5;
+}
+.hunt-note {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: #6d5a4c;
+}
+.hunt-small {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #8a7768;
+  word-break: break-all;
+}
+.hunt-name {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+.hunt-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.hunt-primary,
+.hunt-secondary,
+.hunt-link {
+  min-height: 48px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-size: 1.05rem;
+  font-weight: bold;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hunt-primary {
+  border: none;
+  background: linear-gradient(135deg, #ff8a65, #ff5f9e);
+  color: #fff;
+  box-shadow: 0 3px 0 #d84c7a;
+}
+.hunt-secondary,
+.hunt-link {
+  border: 2px solid #ffb74d;
+  background: #fff;
+  color: #4a3728;
+}
+.hunt-primary:disabled,
+.hunt-secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.hunt-chips {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.hunt-chip {
+  min-height: 64px;
+  padding: 6px 4px;
+  border: 2px solid #ffd9a8;
+  border-radius: 14px;
+  background: #fffaf2;
+  color: #4a3728;
+  font-size: 0.9rem;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.hunt-chip-emoji {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.hunt-chip-on {
+  border-color: #ff5f9e;
+  background: #ffe3ee;
+  box-shadow: 0 0 0 2px #ff5f9e inset;
+}
+.hunt-free {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  font-weight: bold;
+  font-size: 0.95rem;
+}
+.hunt-free input,
+.hunt-gate-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 2px solid #ffd9a8;
+  border-radius: 12px;
+  /* 16px 未満だと、iPhone が入力のときに画面を拡大する */
+  font-size: 16px;
+  background: #fff;
+  color: #4a3728;
+}
+.hunt-gate-input {
+  max-width: 160px;
+  text-align: center;
+  font-size: 1.4rem;
+}
+.hunt-gate-prompt {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: bold;
+}
+.hunt-picture {
+  width: 100%;
+  max-height: 46vh;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #f4efe9;
+}
+.hunt-error {
+  margin: 0;
+  max-width: 440px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #ffe3e3;
+  color: #b3261e;
+  font-weight: bold;
+  font-size: 0.95rem;
+  text-align: center;
+}
+.hunt-brush {
+  font-size: 3rem;
+  animation: hunt-paint 1.2s ease-in-out infinite alternate;
+}
+@keyframes hunt-paint {
+  from {
+    transform: translateX(-18px) rotate(-12deg);
+  }
+  to {
+    transform: translateX(18px) rotate(12deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hunt-brush {
+    animation: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .hunt-chips {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .hunt-chip {
+    min-height: 52px;
+  }
+  .hunt-card {
+    padding: 14px 16px;
+    gap: 8px;
+  }
+  .hunt-picture {
+    max-height: 38vh;
+  }
+}

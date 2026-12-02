@@ -8,7 +8,7 @@
 
 | ゲーム | 場所 | 概要 |
 |---|---|---|
-| さがしものゲーム | `src/games/sagashimono/` + `src/components/` + `src/services/` | 「ミッケ」風のもの探し。パズルエディタと GitHub へのアップロード機能あり |
+| さがしものゲーム | `src/games/sagashimono/` + `src/components/` + `src/services/` | 「ミッケ」風のもの探し。パズルエディタと GitHub へのアップロード機能あり。「✨ えを つくる」（`src/games/sagashimono/hunt/`）は、チケット 1 枚で AI が絵とお題 10 個を作る。サーバーは、きせかえゲーム（`Kake-git-hub/DressUpGame`）と同じ Firebase で、チケットも共通。詳細は `docs/さがしものをつくる計画.md` |
 | ネジはずし | `src/games/neji/` | 3D 図形のネジをタップで外し、色ごとのボックスに集めるパズル。詳細は `docs/ネジはずし開発ガイド.md` |
 | マジックメイクミラー | `src/games/makeup/` + `public/makeup/` | インカメラの顔を指でなぞっておけしょうを塗り（ためす。顔認識（MediaPipe、478 点）の顔メッシュに貼るので、塗った所が顔に付いてくる）、塗る場所と向きを矢印で案内し（おしえて）、顔型から提案する（ていあん）。本来は単体アプリにしたいものの試作。詳細は `docs/お化粧アプリ開発ガイド.md` |
 
@@ -37,6 +37,7 @@ npm run preview        # dist を配信（PWA の動作確認はこちら）
 bash scripts/e2e/run.sh neji-smoke   # ヘッドレス Chromium で実際に遊んで確認（scripts/e2e/README.md）
 bash scripts/e2e/run.sh neji-dig     # 発掘ステージ・クイズ・おたすけ・つづきから の流れ
 bash scripts/e2e/run.sh geo-shots    # 展開図・ピラミッド・漢字ステージ（ブロックの確認とスクリーンショット）
+bash scripts/e2e/run.sh hunt-smoke   # さがしものの「えを つくる」を、にせのサーバー（?huntFake=1）で: ログイン → つくる → あそぶ → 同期 → 消す、チケット 0 枚、できなかった
 bash scripts/e2e/run.sh offline      # サーバーを止めて、さがしもの（絵も）・ネジはずし・マジックメイクミラーがオフラインで遊べるか
 bash scripts/e2e/run.sh makeup-smoke # 偽カメラで マジックメイクミラーの はじめに → ミラー → もどる（カメラが止まるか）、レイアウト、デバッグログ、落ちたあとの案内
 bash scripts/e2e/run.sh makeup-face  # 顔写真で顔認識 → なぞって塗る（鏡像・近づいた映像・けしゴム）→ おしえて → ていあん の流れ（写真は初回にダウンロード、ffmpeg が要る）
@@ -59,6 +60,12 @@ push 前に `npm run build` / `npm run lint` / `npm test` を通す。CI（`.git
 - リポジトリ名と `base: '/SagashimonoGame/'` は変えない（PWA の登録パスが壊れる）
 - `public/sw.js` / `public/manifest.json` は作らない（ビルドで生成される。manifest は `vite.config.ts` で編集）
 - オフラインで全部遊べる状態を保つ: ゲームが読み込むファイル（JS/CSS/JSON/さがしものの絵 webp など）は `vite.config.ts` の `injectManifest.globPatterns` で事前キャッシュに入れる。新しい種類のファイルを足したら `bash scripts/e2e/run.sh offline` で確認する。例外はマジックメイクミラーの顔認識（wasm 約 14MB とモデル約 4MB）で、`src/sw.ts` の実行時キャッシュ（`makeup-model`）に「初めて開いたとき」に入れる（初回だけオンラインが要る）
+- さがしものの「えを つくる」（`src/games/sagashimono/hunt/`）:
+  - サーバーは、きせかえゲームのリポジトリ（`Kake-git-hub/DressUpGame` の `tools/cloud/hunt.ts`・`huntLots.ts`・`studioCore.ts`・`api.ts`）。チケット・生成・検品・保存は、全部サーバーが決める。サーバーとの形は `hunt/wire.ts` に写してあるので、サーバーを変えたらここも合わせる。サーバーを変えたら、作者に載せ直してもらう（こちらからは、載っている版は見えない。古ければ「サーバーが ふるい ばんです」と出る）
+  - Firebase の部品は、`hunt/firebaseTransport.ts` だけが import する（`loadHuntBackend()` が、使うときに動的に読みこむ）。パズル一覧・おうちのひと設定など軽い画面からは、`hunt/backend.ts`・`sync.ts`・`toPuzzle.ts` だけを import する。一覧を開いたときの同期は、ログインしたことのある端末（`sagashimono_hunt_signed`）だけ
+  - できた絵は、いまの「じぶんで つくった パズル」と同じ形・同じ置き場（`CustomPuzzle`、ID は `custom-hunt-…`、お題の四角は `polygon`）。保存の形は変えない。AI で作った絵には、GitHub へのアップロードのボタンを出さない
+  - ログインは Google の小さい窓（`signInWithPopup`）だけ。ボタンを押したその場で開く（先に何かを `await` すると、ブラウザが窓を止める）。匿名の利用者は作らない。Firebase のアプリ名は `sagashimono-hunt`（きせかえゲームのログインと分ける）
+  - 画像生成は作者の費用。確認は、にせのサーバー（`?huntFake=1`・`?huntFake=0tickets`・`?huntFake=fail`、`hunt/fakeTransport.ts`）で行う。本物の AI を使うのは、作者に頼まれたときだけ（枚数を報告する）
 - マジックメイクミラーの映像・顔の点・写真は端末の外に出さない（通信は wasm とモデルのダウンロードだけ）。写真はアプリ内に保存せず、「ほぞん」で共有シート / ダウンロードに渡すだけ。カメラは「もどる」・ホームへ戻る・裏に回ったときに必ず止める（`useCamera`）
 - マジックメイクミラーの文言も子ども向けのひらがな中心（メイク用語はカタカナ）。文言は `src/games/makeup/strings.ts` に集めてある。`src/games/makeup/` の中からプラットフォームのコード（`profileService` など）を import しない（`MakeupApp` の props で受け取る。後で単体アプリに切り出すため）
 - マジックメイクミラーの描画は、canvas・テクスチャを最初に 1 回だけ作って使い回す。毎フレーム `document.createElement('canvas')` しない（iPad でメモリが尽きて落ちた原因）。canvas の `filter` は Safari で使えないので頼らない。描画やなぞる操作を変えたら `bash scripts/e2e/run.sh makeup-face` を通す（canvas を作り続けていないことも確かめる）
@@ -83,6 +90,7 @@ push 前に `npm run build` / `npm run lint` / `npm test` を通す。CI（`.git
 - `README.md` — あそびかた、ステージ JSON の形式、ディレクトリ構成
 - `docs/ネジはずし開発ガイド.md` — ネジはずしの内部構造・データの流れ・拡張レシピ・改良候補
 - `docs/ネジはずしゲーム計画.md` — 当初の計画と、計画との差分メモ
+- `docs/さがしものをつくる計画.md` — さがしものの「えを つくる」（AI で絵とお題を作る。チケットは きせかえゲームと共通）の設計。`docs/さがしものをつくる実装計画.md` は、その実装の順番
 - `docs/お化粧アプリ計画.md` — マジックメイクミラー（インカメラ＋顔認識で化粧を案内する新ゲーム）の計画と、計画との差分メモ
 - `docs/お化粧アプリ開発ガイド.md` — マジックメイクミラーの内部構造・データの流れ・内容データの増やし方・既知の制限
 - `scripts/e2e/README.md` — ヘッドレスブラウザでの動作確認スクリプト
