@@ -77,6 +77,13 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
     });
   }, []);
 
+  // 持っているアイテムを使う（右下のボタン・スペースキー）
+  const handleActivate = useCallback(() => {
+    const s = gameRef.current!;
+    if (activate(s) && s.ghostLeft > 0) onSave(toProgress(s));
+    refresh();
+  }, [onSave, refresh]);
+
   // 毎フレーム: 進める → 描く
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -122,6 +129,12 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
     frame = requestAnimationFrame(tick);
 
     const onKey = (e: KeyboardEvent) => {
+      // 遊んでいる間のスペースはアイテム。それ以外（休憩など）では、選んでいるボタンを押すいつもの動きのまま
+      if (e.code === 'Space' && s.mode === 'run' && !pausedRef.current) {
+        e.preventDefault();
+        if (e.type === 'keydown' && !e.repeat) handleActivate();
+        return;
+      }
       if (!KEYS[e.key]) return;
       e.preventDefault();
       if (e.type === 'keydown') keys.add(e.key);
@@ -147,7 +160,7 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
       window.removeEventListener('keyup', onKey);
       document.removeEventListener('visibilitychange', onHide);
     };
-  }, [avatar, onSave, refresh, setPaused]);
+  }, [avatar, handleActivate, onSave, refresh, setPaused]);
 
   // なぞった分だけ動く。使うのは最初にふれた指だけ
   const dragRef = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -182,10 +195,6 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
     onSave(toProgress(game));
     refresh();
   };
-  const handleActivate = () => {
-    if (activate(game) && game.ghostLeft > 0) onSave(toProgress(game));
-    refresh();
-  };
 
   const overlayKey = paused ? 'pause' : hud.mode;
   const ready = useTapGuard(undefined, overlayKey);
@@ -217,12 +226,13 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
       {hud.item && hud.item !== 'shoes' && (
         <button
           className={`yoke-power${hud.guarding ? ' is-on' : ''}`}
-          disabled={hud.busy || hud.ghost > 0 || hud.mode !== 'run' || paused}
+          disabled={hud.busy || (hud.item === 'ghost' && hud.ghost > 0) || hud.mode !== 'run' || paused}
           onPointerDown={handleActivate}
           aria-label={`${itemInfo(hud.item).name}を つかう`}
         >
           {itemInfo(hud.item).emoji}
           <small>{hud.item === 'gun' ? `あと ${hud.bag.gun}` : hud.item === 'shield' ? 'ガード' : 'とうめい'}</small>
+          <small className="yoke-key">スペース</small>
         </button>
       )}
 

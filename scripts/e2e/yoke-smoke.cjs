@@ -123,6 +123,17 @@ async function run(label, viewport) {
   await page.waitForTimeout(100);
   await page.screenshot({ path: `${OUT}/yoke-${label}-pad.png` });
 
+  // スペースキーでアイテム（一時停止のボタンに合わせてあっても、止まらずに使える）
+  for (const [item, used] of [['gun', 's.shot !== null'], ['shield', 's.guardLeft > 0'], ['ghost', 's.ghostLeft > 19']]) {
+    await setup(page, `s.obstacles = []; s.ufo = null; s.nextRowIn = 9999; s.pad = null; s.item = '${item}'; s.bag = { gun: 3, shoes: 1, shield: 1, ghost: 1 };
+      s.shot = null; s.guardLeft = 0; s.guardWait = 0; s.ghostLeft = 0;`);
+    await page.focus('button[aria-label="いちじていし"]');
+    await page.keyboard.press('Space');
+    check(await page.evaluate(`{ const s = window.__yokeDebug; ${used} }`), `スペースで ${item} が使えない`);
+    check(!(await page.$('text=ひとやすみ')), 'スペースで一時停止した');
+  }
+  console.log(label, 'スペースキー OK');
+
   // さいしょから（星は残る）
   await page.click('button[aria-label="いちじていし"]');
   await page.click('button:has-text("おわる")');

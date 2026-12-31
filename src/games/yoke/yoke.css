@@ -88,6 +88,11 @@ button.yoke-chip { margin-left: auto; pointer-events: auto; cursor: pointer; }
   line-height: 1.1;
 }
 .yoke-power small { font-size: 0.8rem; font-weight: bold; }
+/* キーの案内は、マウスのある端末（パソコン）だけ */
+.yoke-power .yoke-key { display: none; font-size: 0.65rem; font-weight: normal; }
+@media (hover: hover) and (pointer: fine) {
+  .yoke-power .yoke-key { display: block; }
+}
 div.yoke-power { background: rgba(255, 255, 255, 0.8); pointer-events: none; }
 button.yoke-power { cursor: pointer; touch-action: none; }
 button.yoke-power:disabled { background: rgba(200, 200, 200, 0.75); }
