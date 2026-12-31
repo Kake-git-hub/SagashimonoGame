@@ -116,12 +116,19 @@ describe('星とアイテム', () => {
   });
   it('じゅうで宇宙船もこわせる（ビームも止まる）', () => {
     const s = holding('gun');
-    s.ufo = { x: s.player.x, age: 0.7 };
+    s.ufos = [{ x: s.player.x, age: 0.7 }];
     activate(s);
     const events: GameEvent[] = [];
     for (let k = 0; k < 60; k++) events.push(...step(s, DT, seeded(1)));
     expect(events).toEqual(['break']);
-    expect(s.ufo).toBeNull();
+    expect(s.ufos).toEqual([]);
+  });
+  it('宇宙船は 3 体いっしょに出る。じゅうで 1 体こわしても、残りはいる', () => {
+    const s = holding('gun');
+    s.ufos = [{ x: 100, age: 0.7 }, { x: s.player.x, age: 0.7 }, { x: 500, age: 0.7 }];
+    activate(s);
+    for (let k = 0; k < 40; k++) step(s, DT, seeded(1));
+    expect(s.ufos.map(u => u.x)).toEqual([100, 500]);
   });
   it('くつは速い', () => {
     const run = (s: GameState) => { s.target.x = 560; const x = s.player.x; step(s, DT, seeded(1)); return s.player.x - x; };
@@ -146,7 +153,7 @@ describe('星とアイテム', () => {
   });
   it('たてでビームも弾く（撃ち終わるまで当たらない）', () => {
     const s = holding('shield');
-    s.ufo = { x: s.player.x, age: 1.4 };
+    s.ufos = [{ x: s.player.x, age: 1.4 }];
     activate(s);
     const events: GameEvent[] = [];
     for (let i = 0; i < 60; i++) events.push(...step(s, DT, seeded(1)));
@@ -177,7 +184,7 @@ describe('星とアイテム', () => {
   });
   it('予告のあいだのビームには当たらない', () => {
     const s = game();
-    s.ufo = { x: s.player.x, age: 1 };
+    s.ufos = [{ x: s.player.x, age: 1 }];
     expect(step(s, DT, seeded(1))).toEqual([]);
   });
   it('ぶつかっても、星と残りのアイテムはなくならない', () => {
@@ -218,7 +225,7 @@ describe('公平さ', () => {
       const s = game({ saveStage: stage }, age);
       for (let t = 0; t < 1.95; t += DT) step(s, DT, seeded(9));
       for (const o of s.obstacles) expect(o.y + SIZES[o.kind].h / 2).toBeLessThanOrEqual(0);
-      expect(s.ufo).toBeNull();
+      expect(s.ufos).toEqual([]);
     }
   });
   it('通りすぎた休憩を追いかけて踏んでも、列が重ならず、すすむのあと 2 秒は何も来ない', () => {
@@ -251,8 +258,13 @@ describe('公平さ', () => {
       while (s.stage === stage && s.mode === 'run') {
         steer(s, false);
         step(s, DT, rng);
-        if (s.ufo && !had) ufos++;
-        had = s.ufo !== null;
+        if (s.ufos.length > 0 && !had) {
+          ufos++;
+          const xs = s.ufos.map(u => u.x).sort((a, b) => a - b);
+          expect(xs).toHaveLength(3);
+          expect(Math.min(xs[1] - xs[0], xs[2] - xs[1])).toBeGreaterThanOrEqual(99.9);
+        }
+        had = s.ufos.length > 0;
         for (const o of s.obstacles) {
           if (o.y > -300) continue; // 出てすぐの列だけ見れば足りる
           const row = s.rows.find(r => Math.abs(r.y - o.y) <= ROW_JITTER + 0.01)!;

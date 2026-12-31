@@ -1,7 +1,7 @@
 import {
   BEAM_HALF_W, FIELD_H, FIELD_W, GHOST_WARN_SECONDS, UFO_BEAM, UFO_ENTER, UFO_WARN, UFO_Y, worldOf,
 } from '../logic/config';
-import { GameState } from '../types';
+import { GameState, Ufo } from '../types';
 import { Bounds, drawBackground, ellipse } from './background';
 import { drawObstacle, drawPad, drawPlayer, drawUfo } from './sprites';
 
@@ -32,9 +32,8 @@ export function layout(width: number, height: number): View {
 export interface Burst { x: number; y: number; age: number }
 export const BURST_SECONDS = 0.5;
 
-function drawUfoAndBeam(ctx: CanvasRenderingContext2D, s: GameState, b: Bounds, time: number): void {
-  if (!s.ufo) return;
-  const { x, age } = s.ufo;
+function drawUfoAndBeam(ctx: CanvasRenderingContext2D, { x, age }: Ufo, b: Bounds, time: number): void {
+  if (age < 0) return;
   const t = age - UFO_ENTER;
   let y = UFO_Y;
   if (t < 0) y -= (1 - age / UFO_ENTER) * (UFO_Y - b.y0 + 80);
@@ -154,6 +153,6 @@ export function render(
     ellipse(ctx, s.shot.x, s.shot.y, 10, 14, '#e0ffff');
   }
   if (race?.stunned) drawDizzy(ctx, s.player.x, s.player.y - 46, time);
-  drawUfoAndBeam(ctx, s, b, time);
+  for (const u of s.ufos) drawUfoAndBeam(ctx, u, b, time);
   for (const burst of bursts) drawBurst(ctx, burst);
 }

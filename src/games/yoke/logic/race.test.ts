@@ -92,6 +92,7 @@ describe('ふたりで きょうそう', () => {
       for (let seed = 0; seed < 40; seed++) {
         const r = race(world, seed);
         ufos += r.course.ufos.length;
+        for (const u of r.course.ufos) expect(u.lanes).toHaveLength(3);
         for (const row of r.course.rows) for (const o of row.obstacles) {
           expect(Math.abs(o.x - row.gapX) - SIZES[o.kind].w / 2).toBeGreaterThanOrEqual(RACE_GAP / 2 - 0.01);
         }
