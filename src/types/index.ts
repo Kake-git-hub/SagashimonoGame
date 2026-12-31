@@ -175,7 +175,7 @@ export type ScreenMode = 'list' | 'game' | 'editor' | 'hunt';
 // === プラットフォーム（あそびひろば）共通 ===
 
 // 収録ゲームの ID
-export type GameId = 'sagashimono' | 'neji' | 'makeup';
+export type GameId = 'sagashimono' | 'neji' | 'makeup' | 'yoke';
 
 // ホーム画面に表示するゲーム情報
 export interface GameInfo {
@@ -210,6 +210,14 @@ export const GAME_INFO: Record<GameId, GameInfo> = {
     description: 'カメラにうつったかおに、おけしょうをしてみよう！',
     emoji: '💄',
     gradient: 'linear-gradient(135deg, #ffafcc 0%, #ff6b9d 100%)',
+    available: true,
+  },
+  yoke: {
+    id: 'yoke',
+    name: 'よけよけロード',
+    description: 'おちてくるものをよけて、どこまでもすすもう！',
+    emoji: '🏃',
+    gradient: 'linear-gradient(135deg, #aed581 0%, #43a047 100%)',
     available: true,
   },
 };

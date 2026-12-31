@@ -93,6 +93,13 @@ const brokenImages = page => page.$$eval('img', imgs => imgs.filter(i => !i.comp
   await page.screenshot({ path: `${OUT}/offline-neji.png` });
   console.log('offline neji OK');
 
+  await page.goto(BASE);
+  await page.waitForSelector('text=あそぶゲームをえらんでね', { timeout: 15000 });
+  await page.click('text=よけよけロード');
+  await page.click('button:has-text("はじめる")', { timeout: 15000 });
+  await page.waitForSelector('.yoke-canvas', { timeout: 15000 });
+  console.log('offline yoke OK');
+
   await page.goto(`${BASE}?makeupdebug=1`);
   await page.waitForSelector('text=あそぶゲームをえらんでね', { timeout: 15000 });
   await openMirror();

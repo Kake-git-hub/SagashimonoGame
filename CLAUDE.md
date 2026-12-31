@@ -10,6 +10,7 @@
 |---|---|---|
 | さがしものゲーム | `src/games/sagashimono/` + `src/components/` + `src/services/` | 「ミッケ」風のもの探し。パズルエディタと GitHub へのアップロード機能あり。「✨ えを つくる」（`src/games/sagashimono/hunt/`）は、チケット 1 枚で AI が絵とお題 10 個を作る。サーバーは、きせかえゲーム（`Kake-git-hub/DressUpGame`）と同じ Firebase で、チケットも共通。詳細は `docs/さがしものをつくる計画.md` |
 | ネジはずし | `src/games/neji/` | 3D 図形のネジをタップで外し、色ごとのボックスに集めるパズル。詳細は `docs/ネジはずし開発ガイド.md` |
+| よけよけロード | `src/games/yoke/` | 上から流れてくるものをよける、終わりのない縦スクロール。⛺ きゅうけいを踏むとセーブ、ぶつかると最後に踏んだ休憩へ戻る。星 10 個ごとにアイテム。設計は `docs/superpowers/specs/2026-12-31-yoke-scroll-game-design.md` |
 | マジックメイクミラー | `src/games/makeup/` + `public/makeup/` | インカメラの顔を指でなぞっておけしょうを塗り（ためす。顔認識（MediaPipe、478 点）の顔メッシュに貼るので、塗った所が顔に付いてくる）、塗る場所と向きを矢印で案内し（おしえて）、顔型から提案する（ていあん）。本来は単体アプリにしたいものの試作。詳細は `docs/お化粧アプリ開発ガイド.md` |
 
 共通部分: `src/App.tsx`（プロフィール選択/ホーム/おうちのひと設定/各ゲームの薄いルーター）、`src/screens/HomeScreen.tsx`、`src/services/pwaUpdateService.ts`（PWA 自動更新）、`src/sw.ts`（Service Worker）。
@@ -38,6 +39,7 @@ bash scripts/e2e/run.sh neji-smoke   # ヘッドレス Chromium で実際に遊�
 bash scripts/e2e/run.sh neji-dig     # 発掘ステージ・クイズ・おたすけ・つづきから の流れ
 bash scripts/e2e/run.sh geo-shots    # 展開図・ピラミッド・漢字ステージ（ブロックの確認とスクリーンショット）
 bash scripts/e2e/run.sh hunt-smoke   # さがしものの「えを つくる」を、にせのサーバー（?huntFake=1）で: ログイン → つくる → あそぶ → 同期 → 消す、チケット 0 枚、できなかった
+bash scripts/e2e/run.sh yoke-smoke   # よけよけロードを縦・横・スマホで: なぞる → 休憩 → ぶつかって戻る → つづきから、各世界のスクリーンショット
 bash scripts/e2e/run.sh offline      # サーバーを止めて、さがしもの（絵も）・ネジはずし・マジックメイクミラーがオフラインで遊べるか
 bash scripts/e2e/run.sh makeup-smoke # 偽カメラで マジックメイクミラーの はじめに → ミラー → もどる（カメラが止まるか）、レイアウト、デバッグログ、落ちたあとの案内
 bash scripts/e2e/run.sh makeup-face  # 顔写真で顔認識 → なぞって塗る（鏡像・近づいた映像・けしゴム）→ おしえて → ていあん の流れ（写真は初回にダウンロード、ffmpeg が要る）
@@ -56,7 +58,7 @@ push 前に `npm run build` / `npm run lint` / `npm test` を通す。CI（`.git
 
 ## 守ること
 
-- 既存ユーザーのデータを壊さない: localStorage のキー接頭辞（`sagashimono_` / `neji_` / `makeup_`）と IndexedDB 名 `sagashimono_db` は変えない。プロフィールごとの保存は `profileStorageKey(base)` を通す（最初のプロフィールは従来キーをそのまま使い、2 人目以降は `__<id>` が付く）。プラットフォーム共通の設定は `asobi_` 接頭辞
+- 既存ユーザーのデータを壊さない: localStorage のキー接頭辞（`sagashimono_` / `neji_` / `yoke_` / `makeup_`）と IndexedDB 名 `sagashimono_db` は変えない。プロフィールごとの保存は `profileStorageKey(base)` を通す（最初のプロフィールは従来キーをそのまま使い、2 人目以降は `__<id>` が付く）。プラットフォーム共通の設定は `asobi_` 接頭辞
 - リポジトリ名と `base: '/SagashimonoGame/'` は変えない（PWA の登録パスが壊れる）
 - `public/sw.js` / `public/manifest.json` は作らない（ビルドで生成される。manifest は `vite.config.ts` で編集）
 - オフラインで全部遊べる状態を保つ: ゲームが読み込むファイル（JS/CSS/JSON/さがしものの絵 webp など）は `vite.config.ts` の `injectManifest.globPatterns` で事前キャッシュに入れる。新しい種類のファイルを足したら `bash scripts/e2e/run.sh offline` で確認する。例外はマジックメイクミラーの顔認識（wasm 約 14MB とモデル約 4MB）で、`src/sw.ts` の実行時キャッシュ（`makeup-model`）に「初めて開いたとき」に入れる（初回だけオンラインが要る）
@@ -76,6 +78,7 @@ push 前に `npm run build` / `npm run lint` / `npm test` を通す。CI（`.git
 - マジックメイクミラーの ためす は「自由に塗る」: パーツを選ぶとそのあたりがアップになり（`hooks/useStageView.ts`、`logic/focus.ts`。映像の右下のボタンで全体に戻せる）、なぞった所にそのまま色が付く。濃さのスライダーは無く、重ねてなぞる回数で濃くなる（ひと筆ごとに濃さの上限 `flow` がある。`FacePaint.beginStroke` / `endStroke`）。「はみださない」（パーツの型で切り抜く）は画面から外してある（`FacePaint.mask` は できあがりを みる の自動塗りで使う）
 - マジックメイクミラーの画面は、映像を真ん中に置く。横向きは操作パネルを左右に分け（左: モード・パーツ・ふとさ、右: 色・ボタン）、縦向きは映像の下に続けて並べる（`makeup.css` の `.mmm-panels` / `.mmm-panel-a` / `.mmm-panel-b`、`TryPanel` の `section`）
 - レシピ（`public/makeup/recipes/`）や領域の番号を変えたら `npm test`（`recipes.test.ts` / `regions.test.ts`）を通す。顔の点の番号は `logic/regions.ts` にだけ書く
+- よけよけロードは「必ずよけられる」ことを `logic/engine.test.ts` のロボットが確かめている（全年齢・4 周・多数の乱数）。速さ・数・大きさは `logic/config.ts` で調整し、テストを弱めない。`logic/` は DOM に依存させず、毎フレームの状態を React の state に入れない
 - ホーム画面など軽い画面から three.js に依存するモジュールを import しない（`src/games/neji/logic/geometry.ts` 等）。ネジはずしは `React.lazy` で別チャンクにしてある
 - ネジはずしのステージ JSON を追加・変更したら `npm run validate:neji` を通す。検証を弱めてごまかさない（解けないステージを配布しないための仕組み）。底面（`dir: [0,-1,0]`）にもネジを置き、外側のパーツを外さないと取れないネジ（ふた・上の段・前の画）を多めに入れる
 - ネジの色は手で決めず `npm run gen:neji`（`logic/colorize.ts`）で混ぜる。同じ色が近くに固まると簡単になりすぎる。新しいお題は `scripts/neji/stages.ts` に形だけ書く（`scripts/neji/README.md`）

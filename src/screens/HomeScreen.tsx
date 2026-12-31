@@ -4,6 +4,7 @@ import { fetchPuzzleList } from '../services/puzzleService';
 import { getAllProgress } from '../services/storageService';
 import { fetchStageList } from '../games/neji/services/stageService';
 import { getNejiProgress } from '../games/neji/services/nejiStorageService';
+import { getYokeProgress } from '../games/yoke/services/yokeStorageService';
 import { useIsTablet } from '../hooks/useMediaQuery';
 import { Profile } from '../services/profileService';
 import { applyPwaUpdate, checkForUpdate } from '../services/pwaUpdateService';
@@ -88,7 +89,8 @@ export function HomeScreen({ profile, onSelectGame, onSwitchProfile, onOpenParen
     return () => { cancelled = true; };
   }, []);
 
-  const games: GameId[] = ['sagashimono', 'neji', 'makeup'];
+  const games: GameId[] = ['sagashimono', 'neji', 'yoke', 'makeup'];
+  const yokeStars = getYokeProgress().stars;
   const buildTime = new Date(__BUILD_TIME__).toLocaleString('ja-JP', {
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
   });
@@ -135,6 +137,7 @@ export function HomeScreen({ profile, onSelectGame, onSwitchProfile, onOpenParen
                       ✅ クリア {count.cleared} / {count.total}
                     </p>
                   )}
+                  {gameId === 'yoke' && yokeStars > 0 && <p style={styles.cardCount}>⭐ {yokeStars}</p>}
                 </div>
               </button>
             );

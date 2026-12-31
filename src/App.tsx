@@ -18,6 +18,8 @@ import './App.css';
 const NejiApp = lazy(() => import('./games/neji/NejiApp'));
 // マジックメイクミラーはカメラと顔認識のライブラリを含むので、選ばれたときだけ読み込む
 const MakeupApp = lazy(() => import('./games/makeup/MakeupApp'));
+// よけよけロードも、選ばれたときだけ読み込む
+const YokeApp = lazy(() => import('./games/yoke/YokeApp'));
 
 // アプリ全体の画面: プロフィール選択 / ホーム（ゲーム選択）/ おうちのひと設定 / いずれかのゲーム
 type AppScreen = 'profile' | 'home' | 'parent' | GameId;
@@ -137,6 +139,14 @@ function App() {
             onOpenDebug={openDebug}
             crashedLastTime={getPreviousCrash()?.screen === 'makeup'}
           />
+        </Suspense>
+      );
+      break;
+
+    case 'yoke':
+      content = (
+        <Suspense fallback={<LoadingScreen />}>
+          <YokeApp onExit={goHome} />
         </Suspense>
       );
       break;

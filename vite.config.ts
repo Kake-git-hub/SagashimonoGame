@@ -23,7 +23,7 @@ export default defineConfig({
         lang: 'ja',
         name: 'あそびひろば',
         short_name: 'あそびひろば',
-        description: 'あそびひろば - さがしものゲーム・ネジはずし・マジックメイクミラーであそぼう！',
+        description: 'あそびひろば - さがしものゲーム・ネジはずし・よけよけロード・マジックメイクミラーであそぼう！',
         start_url: BASE,
         scope: BASE,
         display: 'standalone',
