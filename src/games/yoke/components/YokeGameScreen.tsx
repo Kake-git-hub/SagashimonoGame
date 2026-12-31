@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTapGuard } from '../../../hooks/useTapGuard';
+import { useDragSteer } from '../hooks/useDragSteer';
 import { ITEMS, itemInfo, worldOf } from '../logic/config';
 import { activate, createGame, leaveRest, retry, step, toProgress } from '../logic/engine';
 import { canExchange, Wallet } from '../logic/items';
-import { Burst, BURST_SECONDS, layout, render, View } from '../render/render';
+import { Direction, steerByKeys } from '../logic/steer';
+import { Burst, BURST_SECONDS, render, View } from '../render/render';
+import { createSurface } from '../render/surface';
 import { Bag, GameMode, GameState, ItemId, YokeProgress } from '../types';
 import { ItemPicker } from './ItemPicker';
+import { tap } from './tap';
 
 interface Props {
   progress: YokeProgress;
@@ -41,20 +45,11 @@ const hudOf = (s: GameState): Hud => ({
 });
 const sameHud = (a: Hud, b: Hud) => (Object.keys(a) as (keyof Hud)[]).every(k => a[k] === b[k]);
 
-const DRAG_GAIN = 1.4; // 指を少し動かすだけで届くように
-const MAX_DPR = 2;
 const DEBUG = new URLSearchParams(window.location.search).has('yokedebug');
 
-const KEYS: Record<string, [number, number]> = {
+const KEYS: Record<string, Direction> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 };
-
-// 1 本目の指で画面をさわったまま、別の指でボタンを押したとき、iOS は click を出さないことがあるので、指を離したところで受ける
-const tap = (enabled: boolean, action: () => void) => ({
-  disabled: !enabled,
-  onClick: action,
-  onPointerUp: (e: React.PointerEvent) => { if (enabled && !e.isPrimary) action(); },
-});
 
 export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -87,43 +82,28 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
   // 毎フレーム: 進める → 描く
   useEffect(() => {
     const canvas = canvasRef.current!;
-    const ctx = canvas.getContext('2d')!;
     const s = gameRef.current!;
     const keys = new Set<string>();
     let bursts: Burst[] = [];
-    let dpr = 1;
     let frame = 0;
     let last = performance.now();
     let time = 0;
 
-    const resize = () => {
-      const { clientWidth: w, clientHeight: h } = canvas;
-      if (!w || !h) return;
-      dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      viewRef.current = layout(w, h);
-    };
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
+    const surface = createSurface(canvas, viewRef);
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (!pausedRef.current) {
         time += dt;
-        for (const key of keys) {
-          s.target.x = s.player.x + KEYS[key][0] * 60 + (s.target.x - s.player.x) * (KEYS[key][0] === 0 ? 1 : 0);
-          s.target.y = s.player.y + KEYS[key][1] * 60 + (s.target.y - s.player.y) * (KEYS[key][1] === 0 ? 1 : 0);
-        }
+        steerByKeys(s, [...keys].map(key => KEYS[key]));
         bursts = bursts.map(b => ({ ...b, age: b.age + dt })).filter(b => b.age < BURST_SECONDS);
         const events = step(s, dt, Math.random);
         if (events.some(e => e === 'hit' || e === 'break' || e === 'guard')) bursts.push({ ...s.impact, age: 0 });
         if (events.some(e => e === 'star' || e === 'rest' || e === 'break')) onSave(toProgress(s));
         refresh();
       }
-      if (viewRef.current) render(ctx, viewRef.current, dpr, s, avatar, time, bursts);
+      if (viewRef.current) render(surface.ctx, viewRef.current, surface.dpr, s, avatar, time, bursts);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -155,36 +135,14 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
     if (DEBUG) (window as unknown as { __yokeDebug?: GameState }).__yokeDebug = s;
     return () => {
       cancelAnimationFrame(frame);
-      observer.disconnect();
+      surface.dispose();
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       document.removeEventListener('visibilitychange', onHide);
     };
   }, [avatar, handleActivate, onSave, refresh, setPaused]);
 
-  // なぞった分だけ動く。使うのは最初にふれた指だけ
-  const dragRef = useRef<{ id: number; x: number; y: number } | null>(null);
-  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    // isPrimary なら、ほかの指はもう無い（前の指を離した知らせが届かなかったときも、ここで持ち直す）
-    if (dragRef.current && !e.isPrimary) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    game.target = { ...game.player };
-  };
-  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const drag = dragRef.current;
-    const view = viewRef.current;
-    if (!drag || drag.id !== e.pointerId || !view) return;
-    if (game.mode === 'run' && !pausedRef.current) {
-      game.target.x += ((e.clientX - drag.x) / view.scale) * DRAG_GAIN;
-      game.target.y += ((e.clientY - drag.y) / view.scale) * DRAG_GAIN;
-    }
-    drag.x = e.clientX;
-    drag.y = e.clientY;
-  };
-  const onPointerEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (dragRef.current?.id === e.pointerId) dragRef.current = null;
-  };
+  const drag = useDragSteer(viewRef, () => game, () => game.mode === 'run' && !pausedRef.current);
 
   const act = (action: (s: GameState) => void) => () => {
     action(game);
@@ -208,11 +166,7 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
       <canvas
         ref={canvasRef}
         className="yoke-canvas"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-        onLostPointerCapture={onPointerEnd}
+        {...drag}
       />
       <div className="yoke-hud">
         <span className="yoke-chip" aria-label={`ほし ${hud.stars}こ`}>⭐ {hud.stars}</span>

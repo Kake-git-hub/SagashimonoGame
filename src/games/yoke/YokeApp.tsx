@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useTapGuard } from '../../hooks/useTapGuard';
-import { getCurrentProfile } from '../../services/profileService';
+import { getCurrentProfile, getProfiles } from '../../services/profileService';
 import { ItemPicker } from './components/ItemPicker';
+import { RaceMode } from './components/RaceMode';
 import { YokeGameScreen } from './components/YokeGameScreen';
 import { worldOf } from './logic/config';
 import { getYokeProgress, saveYokeProgress } from './services/yokeStorageService';
@@ -19,8 +20,9 @@ interface Props {
 export default function YokeApp({ onExit }: Props) {
   const [progress, setProgress] = useState<YokeProgress>(getYokeProgress);
   const [playing, setPlaying] = useState(false);
+  const [racing, setRacing] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const ready = useTapGuard(undefined, `${playing}${confirming}`);
+  const ready = useTapGuard(undefined, `${playing}${racing}${confirming}`);
   const profile = getCurrentProfile();
 
   const save = useCallback((next: YokeProgress) => {
@@ -33,6 +35,10 @@ export default function YokeApp({ onExit }: Props) {
     return (
       <YokeGameScreen progress={progress} age={profile?.age ?? 6} avatar={profile?.avatar ?? '🐻'} onSave={save} onBack={back} />
     );
+  }
+
+  if (racing) {
+    return <RaceMode profile={profile} others={getProfiles().filter(p => p.id !== profile?.id)} onExit={() => setRacing(false)} />;
   }
 
   const restart = () => {
@@ -63,6 +69,7 @@ export default function YokeApp({ onExit }: Props) {
           ) : (
             <button className="yoke-main" disabled={!ready} onClick={() => setPlaying(true)}>▶ はじめる</button>
           )}
+          <button className="yoke-main yoke-race-button" disabled={!ready} onClick={() => setRacing(true)}>👫 ふたりで きょうそう</button>
         </div>
         <h2>ほしと こうかん・もっていく アイテム</h2>
         <ItemPicker wallet={progress} onChange={wallet => save({ ...progress, ...wallet })} />

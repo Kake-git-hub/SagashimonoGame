@@ -72,7 +72,7 @@ describe('休憩ゾーンと戻り先', () => {
     expect(step(s, DT, seeded(3))).toEqual([]);
     expect(s).toEqual(before);
   });
-  it('1 ステージは約 40 秒', () => {
+  it('1 ステージは約 30 秒', () => {
     for (const age of [3, 6, 9]) for (const stage of [0, 15]) {
       const s = game({ saveStage: stage }, age);
       const rng = seeded(4);

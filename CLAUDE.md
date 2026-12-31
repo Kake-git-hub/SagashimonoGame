@@ -10,7 +10,7 @@
 |---|---|---|
 | さがしものゲーム | `src/games/sagashimono/` + `src/components/` + `src/services/` | 「ミッケ」風のもの探し。パズルエディタと GitHub へのアップロード機能あり。「✨ えを つくる」（`src/games/sagashimono/hunt/`）は、チケット 1 枚で AI が絵とお題 10 個を作る。サーバーは、きせかえゲーム（`Kake-git-hub/DressUpGame`）と同じ Firebase で、チケットも共通。詳細は `docs/さがしものをつくる計画.md` |
 | ネジはずし | `src/games/neji/` | 3D 図形のネジをタップで外し、色ごとのボックスに集めるパズル。詳細は `docs/ネジはずし開発ガイド.md` |
-| よけよけロード | `src/games/yoke/` | 上から流れてくるものをよける、終わりのない縦スクロール。⛺ きゅうけいを踏むとセーブ、ぶつかると最後に踏んだ休憩へ戻る。星 10〜40 個をアイテムと交換（星は 0 に戻る。`logic/items.ts`）。設計は `docs/superpowers/specs/2026-12-31-yoke-scroll-game-design.md` |
+| よけよけロード | `src/games/yoke/` | 上から流れてくるものをよける、終わりのない縦スクロール。⛺ きゅうけいを踏むとセーブ、ぶつかると最後に踏んだ休憩へ戻る。星 10〜40 個をアイテムと交換（星は 0 に戻る。`logic/items.ts`）。左右に分けて 2 人で競争もできる（`logic/race.ts`、設計は `docs/superpowers/specs/2026-12-31-yoke-race-design.md`）。設計は `docs/superpowers/specs/2026-12-31-yoke-scroll-game-design.md` |
 | マジックメイクミラー | `src/games/makeup/` + `public/makeup/` | インカメラの顔を指でなぞっておけしょうを塗り（ためす。顔認識（MediaPipe、478 点）の顔メッシュに貼るので、塗った所が顔に付いてくる）、塗る場所と向きを矢印で案内し（おしえて）、顔型から提案する（ていあん）。本来は単体アプリにしたいものの試作。詳細は `docs/お化粧アプリ開発ガイド.md` |
 
 共通部分: `src/App.tsx`（プロフィール選択/ホーム/おうちのひと設定/各ゲームの薄いルーター）、`src/screens/HomeScreen.tsx`、`src/services/pwaUpdateService.ts`（PWA 自動更新）、`src/sw.ts`（Service Worker）。
@@ -40,6 +40,7 @@ bash scripts/e2e/run.sh neji-dig     # 発掘ステージ・クイズ・おた�
 bash scripts/e2e/run.sh geo-shots    # 展開図・ピラミッド・漢字ステージ（ブロックの確認とスクリーンショット）
 bash scripts/e2e/run.sh hunt-smoke   # さがしものの「えを つくる」を、にせのサーバー（?huntFake=1）で: ログイン → つくる → あそぶ → 同期 → 消す、チケット 0 枚、できなかった
 bash scripts/e2e/run.sh yoke-smoke   # よけよけロードを縦・横・スマホで: なぞる → 休憩 → ぶつかって戻る → つづきから、各世界のスクリーンショット
+bash scripts/e2e/run.sh yoke-race    # よけよけロードの ふたりで きょうそう: 2 本の指で同時に操作 → ぶつかって止まる → ゴール → 再戦、1 人用の保存が変わらないこと
 bash scripts/e2e/run.sh offline      # サーバーを止めて、さがしもの（絵も）・ネジはずし・マジックメイクミラーがオフラインで遊べるか
 bash scripts/e2e/run.sh makeup-smoke # 偽カメラで マジックメイクミラーの はじめに → ミラー → もどる（カメラが止まるか）、レイアウト、デバッグログ、落ちたあとの案内
 bash scripts/e2e/run.sh makeup-face  # 顔写真で顔認識 → なぞって塗る（鏡像・近づいた映像・けしゴム）→ おしえて → ていあん の流れ（写真は初回にダウンロード、ffmpeg が要る）

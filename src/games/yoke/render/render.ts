@@ -70,8 +70,34 @@ function drawBurst(ctx: CanvasRenderingContext2D, burst: Burst): void {
   }
 }
 
+// ゴール: 市松もようの帯
+function drawGoal(ctx: CanvasRenderingContext2D, y: number): void {
+  const size = 30;
+  for (let row = 0; row < 2; row++) for (let i = 0; i < FIELD_W / size; i++) {
+    ctx.fillStyle = (i + row) % 2 === 0 ? '#fff' : '#222';
+    ctx.fillRect(i * size, y + (row - 1) * size, size, size);
+  }
+  ctx.font = 'bold 44px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#d32f2f';
+  ctx.strokeText('ゴール', FIELD_W / 2, y - 62);
+  ctx.fillStyle = '#fff';
+  ctx.fillText('ゴール', FIELD_W / 2, y - 62);
+}
+
+// 目が回っている（頭の上を星が回る）
+function drawDizzy(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
+  for (let i = 0; i < 3; i++) {
+    const a = time * 6 + (i / 3) * Math.PI * 2;
+    ellipse(ctx, x + Math.cos(a) * 32, y + Math.sin(a) * 10, 7, 7, '#ffeb3b');
+  }
+}
+
 export function render(
   ctx: CanvasRenderingContext2D, view: View, dpr: number, s: GameState, avatar: string, time: number, bursts: Burst[],
+  race?: { goalY: number; stunned: boolean },
 ): void {
   const k = view.scale * dpr;
   const b = view.bounds;
@@ -89,6 +115,8 @@ export function render(
     drawPad(ctx, s.pad.used, time);
     ctx.restore();
   }
+
+  if (race && race.goalY > b.y0 - 60) drawGoal(ctx, race.goalY);
 
   const player = () => {
     ctx.save();
@@ -125,6 +153,7 @@ export function render(
     ellipse(ctx, s.shot.x, s.shot.y + 14, 7, 24, 'rgba(0,229,255,0.5)');
     ellipse(ctx, s.shot.x, s.shot.y, 10, 14, '#e0ffff');
   }
+  if (race?.stunned) drawDizzy(ctx, s.player.x, s.player.y - 46, time);
   drawUfoAndBeam(ctx, s, b, time);
   for (const burst of bursts) drawBurst(ctx, burst);
 }

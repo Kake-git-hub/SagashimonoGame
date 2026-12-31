@@ -175,7 +175,8 @@ function moveUfo(s: GameState, tuning: Tuning, dt: number, rng: Rng): void {
     if (s.ufo.age > UFO_ENTER + UFO_WARN + UFO_BEAM + UFO_LEAVE) s.ufo = null;
     return;
   }
-  if (!worldOf(s.stage).ufo || s.time < s.nextUfoAt || s.time > padTime(tuning.speed) - 1) return;
+  // 最後の列をぬけて休憩ゾーンへ向かうころには、撃ち終わっているように
+  if (!worldOf(s.stage).ufo || s.time < s.nextUfoAt || s.time > padTime(tuning.speed) - BEFORE_PAD_SECONDS) return;
   const x = pickUfoX(s, tuning);
   if (x === null) {
     s.nextUfoAt = s.time + 0.3;
@@ -191,7 +192,7 @@ export function beamOn(s: GameState): boolean {
   return t >= 0 && t < UFO_BEAM;
 }
 
-function touches(o: Obstacle, x: number, y: number, r: number): boolean {
+export function touches(o: Obstacle, x: number, y: number, r: number): boolean {
   const { w, h } = SIZES[o.kind];
   const dx = Math.max(0, Math.abs(o.x - x) - (w / 2) * HIT_SCALE);
   const dy = Math.max(0, Math.abs(o.y - y) - (h / 2) * HIT_SCALE);
@@ -294,7 +295,7 @@ function moveTimers(s: GameState, dt: number): void {
   s.flung = s.flung.filter(f => f.age < 1.5);
 }
 
-function movePlayer(s: GameState, dt: number): void {
+export function movePlayer(s: GameState, dt: number): void {
   s.target.x = clamp(s.target.x, PLAYER_BOUNDS.minX, PLAYER_BOUNDS.maxX);
   s.target.y = clamp(s.target.y, PLAYER_BOUNDS.minY, PLAYER_BOUNDS.maxY);
   const dx = s.target.x - s.player.x;
