@@ -38,6 +38,9 @@ export const BEAM_HALF_W = 22;
 
 export const BEAM_MARGIN = PLAYER_W / 2 + BEAM_HALF_W + 25; // すき間の中心とビームを、これだけ離す
 
+export const NUMBER_R = 38;    // 数字の見た目の半径
+export const NUMBER_GAP = 150; // 数字どうしの間（間を通りぬけられる）
+
 export const ROW_JITTER = 15;
 
 // 大きさ（見た目）。当たり判定は HIT_SCALE をかけた分だけ小さい

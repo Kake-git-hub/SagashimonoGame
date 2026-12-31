@@ -1,7 +1,7 @@
 import {
-  BEAM_HALF_W, FIELD_H, FIELD_W, GHOST_WARN_SECONDS, UFO_BEAM, UFO_ENTER, UFO_WARN, UFO_Y, worldOf,
+  BEAM_HALF_W, FIELD_H, FIELD_W, GHOST_WARN_SECONDS, NUMBER_R, UFO_BEAM, UFO_ENTER, UFO_WARN, UFO_Y, worldOf,
 } from '../logic/config';
-import { GameState, Ufo } from '../types';
+import { GameState, NumberItem, Ufo } from '../types';
 import { Bounds, drawBackground, ellipse } from './background';
 import { drawObstacle, drawPad, drawPlayer, drawUfo } from './sprites';
 
@@ -67,6 +67,18 @@ function drawBurst(ctx: CanvasRenderingContext2D, burst: Burst): void {
     ctx.lineTo(burst.x + Math.cos(a) * (30 + k * 75), burst.y + Math.sin(a) * (30 + k * 75));
     ctx.stroke();
   }
+}
+
+// 数字: ものと見まちがえないように、白くて丸い玉
+function drawNumber(ctx: CanvasRenderingContext2D, { value, x, y }: NumberItem): void {
+  ellipse(ctx, x, y, NUMBER_R + 5, NUMBER_R + 5, '#ffb300');
+  ellipse(ctx, x, y, NUMBER_R, NUMBER_R, '#fffde7');
+  const text = String(value);
+  ctx.font = `bold ${[46, 42, 34, 27][text.length - 1]}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1a237e';
+  ctx.fillText(text, x, y + 2);
 }
 
 // ゴール: 市松もようの帯
@@ -140,6 +152,7 @@ export function render(
     drawObstacle(ctx, o.kind, o.variant, time);
     ctx.restore();
   }
+  for (const n of s.numbers) drawNumber(ctx, n);
   // たてで弾かれて、くるくる飛んでいく
   for (const f of s.flung) {
     ctx.save();

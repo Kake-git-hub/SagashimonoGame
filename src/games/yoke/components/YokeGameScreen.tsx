@@ -2,18 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTapGuard } from '../../../hooks/useTapGuard';
 import { useDragSteer } from '../hooks/useDragSteer';
 import { ITEMS, itemInfo, levelOf, worldOf } from '../logic/config';
-import { activate, createGame, leaveRest, retry, step, toProgress } from '../logic/engine';
+import { activate, createGame, leaveRest, retry, startRun, step, toProgress } from '../logic/engine';
 import { canExchange, Wallet } from '../logic/items';
+import { Problem, problemText } from '../logic/math';
 import { Direction, steerByKeys } from '../logic/steer';
 import { Burst, BURST_SECONDS, render, View } from '../render/render';
 import { createSurface } from '../render/surface';
 import { Bag, GameMode, GameState, ItemId, YokeProgress } from '../types';
 import { ItemPicker } from './ItemPicker';
+import { MathCard } from './MathCard';
 import { tap } from './tap';
 
 interface Props {
   progress: YokeProgress;
   age: number;
+  mathLevel: number | null; // null なら計算なし
   avatar: string;
   onSave: (progress: YokeProgress) => void;
   onBack: () => void;
@@ -30,6 +33,8 @@ interface Hud {
   busy: boolean;     // 弾が飛んでいる・たてを構えている / 休ませている
   guarding: boolean;
   ghost: number;     // とうめいの残り（秒）
+  problem: Problem | null;
+  answered: GameState['answered'];
 }
 
 const hudOf = (s: GameState): Hud => ({
@@ -42,6 +47,8 @@ const hudOf = (s: GameState): Hud => ({
   busy: s.shot !== null || s.guardLeft > 0 || s.guardWait > 0,
   guarding: s.guardLeft > 0,
   ghost: Math.ceil(s.ghostLeft),
+  problem: s.problem,
+  answered: s.answered,
 });
 const sameHud = (a: Hud, b: Hud) => (Object.keys(a) as (keyof Hud)[]).every(k => a[k] === b[k]);
 
@@ -51,11 +58,11 @@ const KEYS: Record<string, Direction> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 };
 
-export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props) {
+export function YokeGameScreen({ progress, age, mathLevel, avatar, onSave, onBack }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<View | null>(null);
   const gameRef = useRef<GameState | null>(null);
-  if (!gameRef.current) gameRef.current = createGame({ progress, age });
+  if (!gameRef.current) gameRef.current = createGame({ progress, age, mathLevel });
   const game = gameRef.current;
 
   const [hud, setHud] = useState<Hud>(() => hudOf(game));
@@ -99,8 +106,8 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
         steerByKeys(s, [...keys].map(key => KEYS[key]));
         bursts = bursts.map(b => ({ ...b, age: b.age + dt })).filter(b => b.age < BURST_SECONDS);
         const events = step(s, dt, Math.random);
-        if (events.some(e => e === 'hit' || e === 'break' || e === 'guard')) bursts.push({ ...s.impact, age: 0 });
-        if (events.some(e => e === 'star' || e === 'rest' || e === 'break')) onSave(toProgress(s));
+        if (events.some(e => e === 'hit' || e === 'break' || e === 'guard' || e === 'correct')) bursts.push({ ...s.impact, age: 0 });
+        if (events.some(e => e === 'star' || e === 'rest' || e === 'break' || e === 'correct')) onSave(toProgress(s));
         refresh();
       }
       if (viewRef.current) render(surface.ctx, viewRef.current, surface.dpr, s, avatar, time, bursts);
@@ -174,7 +181,17 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
         {hud.ghost > 0 && <span className="yoke-chip" aria-label="とうめい">👻 {hud.ghost}</span>}
         <button className="yoke-chip" {...tap(hud.mode === 'run' && !paused, () => setPaused(true))} aria-label="いちじていし">⏸</button>
       </div>
-      {hud.mode === 'run' && <div className="yoke-banner" key={hud.stage}>レベル{levelOf(hud.stage)} {world.name}！{reached && <small>{reached.emoji} きゅうけいで こうかん できるよ</small>}</div>}
+      {hud.problem && hud.mode === 'run' && (
+        <div className="yoke-problem">
+          {hud.answered ? `${hud.answered === 'correct' ? '⭕' : '❌'} ${problemText(hud.problem).replace(/？|いくつ？/, String(hud.problem.answer))}` : problemText(hud.problem)}
+        </div>
+      )}
+      {hud.answered && hud.mode === 'run' && (
+        <div className="yoke-banner" key={`${hud.stage}${hud.answered}`} role="status">
+          {hud.answered === 'correct' ? '⭕ せいかい！ ⭐＋1' : `❌ こたえは ${hud.problem?.answer}`}
+        </div>
+      )}
+      {!hud.answered && hud.mode === 'run' && <div className="yoke-banner" key={hud.stage}>レベル{levelOf(hud.stage)} {world.name}！{reached && <small>{reached.emoji} きゅうけいで こうかん できるよ</small>}</div>}
 
       {hud.item === 'shoes' && <div className="yoke-power" aria-label="はやいくつ">👟<small>はやい</small></div>}
       {hud.item && hud.item !== 'shoes' && (
@@ -197,6 +214,16 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
             <button className="yoke-main" {...tap(ready, () => setPaused(false))}>▶ つづける</button>
             <button className="yoke-sub" {...tap(ready, onBack)}>おわる</button>
             <p className="yoke-note">おわると、つぎは さいごの きゅうけいから だよ</p>
+          </div>
+        </div>
+      )}
+      {!paused && hud.mode === 'quiz' && hud.problem && (
+        <div className="yoke-overlay" role="dialog" aria-label="けいさん">
+          <div className="yoke-card">
+            <p className="yoke-quiz-level">レベル{levelOf(hud.stage)} {world.emoji} {world.name}</p>
+            <MathCard problem={hud.problem} />
+            <button className="yoke-main" {...tap(ready, act(startRun))}>▶ スタート</button>
+            <button className="yoke-sub" {...tap(ready, onBack)}>おわる</button>
           </div>
         </div>
       )}

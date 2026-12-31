@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useTapGuard } from '../../hooks/useTapGuard';
-import { getCurrentProfile, getProfiles } from '../../services/profileService';
+import { getAppSettings } from '../../services/appSettingsService';
+import { getCurrentProfile, getProfiles, quizLevelForAge } from '../../services/profileService';
 import { ItemPicker } from './components/ItemPicker';
 import { RaceMode } from './components/RaceMode';
 import { YokeGameScreen } from './components/YokeGameScreen';
@@ -24,6 +25,9 @@ export default function YokeApp({ onExit }: Props) {
   const [confirming, setConfirming] = useState(false);
   const ready = useTapGuard(undefined, `${playing}${racing}${confirming}`);
   const profile = getCurrentProfile();
+  const age = profile?.age ?? 6;
+  const [settings] = useState(getAppSettings);
+  const mathLevel = settings.yokeMath ? settings.quizLevelOverride ?? quizLevelForAge(age) : null;
 
   const save = useCallback((next: YokeProgress) => {
     saveYokeProgress(next);
@@ -33,7 +37,7 @@ export default function YokeApp({ onExit }: Props) {
 
   if (playing) {
     return (
-      <YokeGameScreen progress={progress} age={profile?.age ?? 6} avatar={profile?.avatar ?? '🐻'} onSave={save} onBack={back} />
+      <YokeGameScreen progress={progress} age={age} mathLevel={mathLevel} avatar={profile?.avatar ?? '🐻'} onSave={save} onBack={back} />
     );
   }
 
@@ -58,7 +62,7 @@ export default function YokeApp({ onExit }: Props) {
       <div className="yoke-title-body">
         <div className="yoke-card">
           <div className="yoke-gift">{profile?.avatar ?? '🐻'}</div>
-          <p>ゆびで なぞって うごくよ。おちてくるものを よけよう！<br />⛺ きゅうけいを ふむと、セーブできるよ</p>
+          <p>ゆびで なぞって うごくよ。おちてくるものを よけよう！<br />{mathLevel !== null && <>🔢 こたえの すうじを とると、⭐ が もらえるよ<br /></>}⛺ きゅうけいを ふむと、セーブできるよ</p>
           {progress.saveStage > 0 ? (
             <>
               <button className="yoke-main" disabled={!ready} onClick={() => setPlaying(true)}>

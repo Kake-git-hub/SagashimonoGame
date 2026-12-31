@@ -1,3 +1,5 @@
+import type { Problem } from './logic/math';
+
 export type WorldId = 'yama' | 'douro' | 'sabaku' | 'sora' | 'uchu';
 export type ObstacleKind = 'rock' | 'car' | 'cactus' | 'cloud' | 'meteor';
 export type ItemId = 'gun' | 'shoes' | 'shield' | 'ghost';
@@ -48,8 +50,16 @@ export interface RestPad {
   used: boolean;     // もう踏んだ
 }
 
-export type GameMode = 'run' | 'rest' | 'hit';
-export type GameEvent = 'star' | 'rest' | 'hit' | 'break' | 'guard';
+// 流れてくる数字（計算の答えと、ちがう数）
+export interface NumberItem {
+  value: number;
+  x: number;
+  y: number;
+}
+
+// quiz: ステージのはじめに、計算の問題を見せて止まっている
+export type GameMode = 'run' | 'rest' | 'hit' | 'quiz';
+export type GameEvent = 'star' | 'rest' | 'hit' | 'break' | 'guard' | 'correct' | 'wrong';
 
 export interface GameState {
   mode: GameMode;
@@ -65,6 +75,11 @@ export interface GameState {
   rows: Row[];
   nextRowIn: number;        // 次の列までの距離
   lastGapX: number;
+  rowCount: number;         // このステージで出した列の数
+  mathLevel: number | null; // 計算のレベル（1〜5）。null なら計算なし（通りぬけるだけで星）
+  problem: Problem | null;  // このステージの問題（まだ決めていなければ null）
+  numbers: NumberItem[];
+  answered: 'correct' | 'wrong' | null; // このステージで取った数字
   ufos: Ufo[];              // 宇宙船（3 体で 1 組。age が負の間は、まだ出ていない）
   nextUfoAt: number;
   pad: RestPad | null;

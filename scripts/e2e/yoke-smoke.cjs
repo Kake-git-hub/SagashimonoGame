@@ -13,6 +13,8 @@ function check(ok, message) {
 
 async function open(page) {
   await gotoHome(page, `${BASE}?yokedebug=1`);
+  // 計算は yoke-math で見る。ここでは、おうちのひと設定で切っておく
+  await page.evaluate(() => localStorage.setItem('asobi_settings', '{"yokeMath":false}'));
   await page.click('text=よけよけロード');
   await page.waitForSelector('text=ほしと こうかん');
 }

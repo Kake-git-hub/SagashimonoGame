@@ -256,6 +256,15 @@ export function ParentSettingsScreen({ onClose, onProfilesChanged }: Props) {
         </section>
 
         <section style={styles.section}>
+          <h2 style={styles.sectionTitle}>🏃 よけよけロードの けいさん</h2>
+          <label style={styles.toggleRow}>
+            <input type="checkbox" checked={settings.yokeMath} onChange={e => update({ yokeMath: e.target.checked })} />
+            <span>ステージのはじめに計算を出す（答えの数字を取ると星。オフにすると、通りぬけるだけで星がもらえます）</span>
+          </label>
+          <p style={styles.note}>むずかしさは、上のクイズのレベルと同じです。「クイズを出す」や科目の設定とは別に、ここだけで切り替わります。</p>
+        </section>
+
+        <section style={styles.section}>
           <h2 style={styles.sectionTitle}>🔩 ネジはずしの おたすけ</h2>
           <p style={styles.note}>1 ステージの中で「＋はこ」「＋おきば」を使える回数。</p>
           <div style={styles.radioRow}>

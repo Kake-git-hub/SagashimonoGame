@@ -24,6 +24,7 @@ export interface AppSettings {
   quizQuestions: number;                      // 1 回のクイズで正解が必要な数（1〜3）
   quizSubjects: QuizSubject[];                // 出題する科目（空なら年齢に合わせて自動）
   quizLevelOverride: number | null;           // null なら年齢から自動
+  yokeMath: boolean;                          // よけよけロードで計算を出す（難しさはクイズのレベルと同じ）
   nejiMaxExtraBoxes: number;                  // 1 ステージで「＋はこ」できる回数
   nejiMaxExtraBuffer: number;                 // 1 ステージで「＋おきば」できる回数
 }
@@ -36,6 +37,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   quizQuestions: 1,
   quizSubjects: [],
   quizLevelOverride: null,
+  yokeMath: true,
   nejiMaxExtraBoxes: 2,
   nejiMaxExtraBuffer: 3,
 };

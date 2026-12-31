@@ -14,6 +14,7 @@ bash scripts/e2e/run.sh pwa-update      # 旧ビルド起動 → 新ビルド公
 bash scripts/e2e/run.sh home-smoke      # ホーム / さがしもの一覧 / ゲーム画面 の表示
 bash scripts/e2e/run.sh hunt-smoke      # さがしものの「えを つくる」を、にせのサーバー（?huntFake=1。本物の AI・Firebase は呼ばない）で: ログイン（かけ算）→ テーマ → つくる → できた → あそぶ → 同期 → 消す。チケット 0 枚・できなかった・連打
 bash scripts/e2e/run.sh yoke-smoke      # よけよけロード: 縦・横・スマホで なぞる（2 本目の指・回転・一時停止）→ 休憩 → 星とアイテムの交換・じゅう → ぶつかって戻る → つづきから → さいしょから、各世界のスクリーンショット（?yokedebug=1）
+bash scripts/e2e/run.sh yoke-math       # よけよけロードの計算: 筆算 → 数字を取る（正解・まちがい）→ 次の問題、設定でオフ、レベルごとの筆算の絵
 bash scripts/e2e/run.sh yoke-race       # よけよけロードの ふたりで きょうそう: 選ぶ → 2 本の指・キーボードで同時に操作 → ぶつかる → 一時停止 → ゴール → 再戦、1 人用の保存が変わらないこと
 bash scripts/e2e/run.sh yama-smoke      # ぐんぐん やまのぼり: 縦・横・スマホで 登る（2 度押し・反対側・矢印キー・一時停止）→ ⛺ → つづきから → 頂上 → 次の山、各山のスクリーンショット（?yamadebug=1）
 bash scripts/e2e/run.sh offline         # ホームを開いた直後にマジックメイクミラーを一度開いてからサーバーを止め、さがしもの（絵も）・ネジはずし・マジックメイクミラーが遊べるか

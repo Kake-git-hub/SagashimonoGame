@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameEvent, GameState, ItemId, YokeProgress } from '../types';
-import { activate, createGame, leaveRest, retry, step, toProgress } from './engine';
+import { activate, createGame, leaveRest, retry, startRun, step, toProgress } from './engine';
 import {
   GUARD_SECONDS, MAX_OBSTACLE_H, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, PLAYER_W, ROW_JITTER, SHOES_SPEED, SIZES, STAGE_SECONDS, tuningFor,
 } from './config';
@@ -212,6 +212,97 @@ describe('レベル', () => {
     playStage(s, seeded(1), false);
     expect(moved()).toBeCloseTo(first * 1.06);
   });
+});
+
+describe('計算', () => {
+  const mathGame = (age = 9, saveStage = 0, mathLevel = 4) =>
+    createGame({ progress: { stars: 0, saveStage, item: null, bag: EMPTY_BAG }, age, mathLevel });
+  const begin = (s: GameState, rng: () => number) => { step(s, DT, rng); expect(s.mode).toBe('quiz'); startRun(s); };
+
+  it('ステージのはじめに問題を出して止まる。休憩を踏まずに通りぬけても、次の問題が出る', () => {
+    const s = mathGame();
+    const rng = seeded(1);
+    step(s, DT, rng);
+    const before = structuredClone(s);
+    step(s, DT, rng);
+    expect(s).toEqual(before);
+    startRun(s);
+    const first = s.problem;
+    expect(playStage(s, rng, false)).toEqual(['correct']);
+    expect([s.stage, s.mode, s.stars]).toEqual([1, 'quiz', 1]);
+    expect(s.problem).not.toEqual(first);
+  });
+  it('休憩を踏むと、すすむのあとに次の問題', () => {
+    const s = mathGame();
+    const rng = seeded(2);
+    begin(s, rng);
+    expect(playStage(s, rng, true)).toEqual(['correct', 'rest']);
+    leaveRest(s);
+    begin(s, rng);
+    expect(s.answered).toBeNull();
+  });
+  it('通りすぎた休憩を追いかけて踏んでも、問題は 1 回だけ', () => {
+    const s = mathGame();
+    const rng = seeded(3);
+    begin(s, rng);
+    playStage(s, rng, false);
+    startRun(s);
+    const { problem } = s;
+    s.pad!.y = s.player.y;
+    s.player.x = s.pad!.x;
+    step(s, DT, rng);
+    expect(s.mode).toBe('rest');
+    leaveRest(s);
+    step(s, DT, rng);
+    expect([s.mode, s.problem]).toEqual(['run', problem]);
+  });
+  it('ちがう数字は、星なしでそのまま進む。もう数字は出ない', () => {
+    const s = mathGame();
+    const rng = seeded(4);
+    begin(s, rng);
+    while (s.numbers.length === 0) { steer(s, false); step(s, DT, rng); }
+    s.numbers = [{ value: s.problem!.choices[1], x: s.player.x, y: s.player.y }];
+    expect(step(s, DT, rng)).toEqual(['wrong']);
+    expect([s.stars, s.mode, s.answered]).toEqual([0, 'run', 'wrong']);
+    while (s.mode === 'run') { steer(s, false); step(s, DT, rng); expect(s.numbers).toEqual([]); }
+    expect([s.mode, s.stage, s.stars]).toEqual(['quiz', 1, 0]);
+  });
+  it('ぶつかったら、新しい問題から', () => {
+    const s = mathGame();
+    const rng = seeded(5);
+    begin(s, rng);
+    const { problem } = s;
+    expect(crash(s)).toEqual(['hit']);
+    retry(s);
+    begin(s, rng);
+    expect(s.problem).not.toEqual(problem);
+  });
+  it.each([PLAYER_BOUNDS.minY, PLAYER_START.y, PLAYER_BOUNDS.maxY])('高さ %i でも、ぶつからずに必ず答えを取れる。取りのがしても 2 回は出る', y => {
+    for (const [age, level] of [[3, 1], [6, 2], [9, 5]]) for (let stage = 0; stage < 20; stage++) for (let seed = 0; seed < (stage % 5 === 4 ? 24 : 8); seed++) {
+      const rng = seeded(seed * 1000 + stage);
+      const s = mathGame(age, stage, level);
+      begin(s, rng);
+      s.player.y = s.target.y = y;
+      const events: GameEvent[] = [];
+      while (s.mode === 'run') {
+        steer(s, false);
+        events.push(...step(s, DT, rng));
+        for (const n of s.numbers) {
+          expect(n.x >= 38 && n.x <= 562).toBe(true);
+          for (const m of s.numbers) if (m !== n && Math.abs(m.y - n.y) < 1) expect(Math.abs(m.x - n.x)).toBeGreaterThan(149);
+        }
+      }
+      expect([s.mode, events], `age ${age} stage ${stage} seed ${seed}`).toEqual(['quiz', ['correct']]);
+    }
+    for (const age of [3, 6, 9]) for (const stage of [0, 4, 19]) {
+      const s = mathGame(age, stage);
+      const rng = seeded(stage);
+      begin(s, rng);
+      let shown = 0;
+      while (s.mode === 'run') { steer(s, false); if (s.numbers.length) { shown++; s.numbers = []; } step(s, DT, rng); }
+      expect(shown).toBeGreaterThanOrEqual(2);
+    }
+  }, 60000);
 });
 
 describe('公平さ', () => {

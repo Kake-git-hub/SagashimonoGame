@@ -6,14 +6,16 @@
  * - 次のすき間は、前の列をぬけてから くつなしで間に合う範囲で選ぶ
  * - 宇宙船のビームは、撃ち終わるまでに通るすき間の範囲の外にだけ撃つ（ufo.ts）
  */
-import { GameEvent, GameState, Obstacle, YokeProgress } from '../types';
+import { shuffle } from '../../../services/quiz/random';
+import { GameEvent, GameState, NumberItem, Obstacle, YokeProgress } from '../types';
 import {
   FIELD_W, GHOST_SECONDS, GRACE_SECONDS, GUARD_R, GUARD_SECONDS, GUARD_WAIT_SECONDS, HIT_SCALE,
-  lapOf, MAX_DT, MAX_OBSTACLE_H, PAD_H, PAD_W, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, QUIET_SECONDS,
+  lapOf, MAX_DT, MAX_OBSTACLE_H, NUMBER_GAP, NUMBER_R, PAD_H, PAD_W, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, QUIET_SECONDS,
   ROW_JITTER, SHOES_SPEED, SHOT_R, SHOT_SPEED, SIZES, SPAWN_Y, STAGE_SECONDS, Tuning, tuningFor, UFO_BEAM, UFO_ENTER,
   UFO_Y, worldOf, WORLDS,
 } from './config';
 import { spend } from './items';
+import { makeProblem, Problem } from './math';
 import { beamHits, createWave, keepOffBeams, limitToBand, moveUfos, pickLanes, WAVE_SECONDS } from './ufo';
 
 type Rng = () => number;
@@ -33,9 +35,13 @@ function enterStage(s: GameState, stage: number): void {
   s.time = 0;
   s.nextRowIn = Math.max(0, QUIET_SECONDS * speed + SPAWN_Y + MAX_OBSTACLE_H / 2 + ROW_JITTER);
   s.nextUfoAt = FIRST_UFO_SECONDS;
+  s.rowCount = 0;
+  s.numbers = [];
+  s.problem = null; // 次の step で新しい問題を出す
+  s.answered = null;
 }
 
-export function createGame({ progress, age }: { progress: YokeProgress; age: number }): GameState {
+export function createGame({ progress, age, mathLevel = null }: { progress: YokeProgress; age: number; mathLevel?: number | null }): GameState {
   const s: GameState = {
     mode: 'run',
     age,
@@ -50,6 +56,11 @@ export function createGame({ progress, age }: { progress: YokeProgress; age: num
     rows: [],
     nextRowIn: 0,
     lastGapX: FIELD_W / 2,
+    rowCount: 0,
+    mathLevel,
+    problem: null,
+    numbers: [],
+    answered: null,
     ufos: [],
     nextUfoAt: 0,
     pad: null,
@@ -96,7 +107,18 @@ export function activate(s: GameState): boolean {
 export function leaveRest(s: GameState): void {
   if (s.mode !== 'rest') return;
   s.mode = 'run';
+  // 通りすぎてから追いかけて踏んだときは、もう見せた問題のまま続ける
+  const { problem, answered } = s;
   enterStage(s, s.saveStage);
+  s.problem = problem;
+  s.answered = answered;
+}
+
+// 問題を見おわった
+export function startRun(s: GameState): void {
+  if (s.mode !== 'quiz') return;
+  s.mode = 'run';
+  s.target = { ...s.player };
 }
 
 // ぶつかったあと、最後に踏んだ休憩ゾーンから
@@ -120,6 +142,16 @@ export function retry(s: GameState): void {
   enterStage(s, s.saveStage);
 }
 
+// 数字の列にするか。取りのがしても、同じステージの中でまた出てくる
+const isNumberRow = (s: GameState) => s.problem !== null && s.answered === null && (s.rowCount === 1 || (s.rowCount > 0 && s.rowCount % 3 === 0));
+
+// 答えは、ものの列の「すき間」と同じ決まりで置くので、必ず取りに行ける
+function placeNumbers(problem: Problem, answerX: number, y: number, rng: Rng): NumberItem[] {
+  const places = shuffle(rng, [-3, -2, -1, 1, 2, 3].map(k => answerX + k * NUMBER_GAP).filter(x => x >= NUMBER_R && x <= FIELD_W - NUMBER_R));
+  const [answer, ...wrong] = problem.choices;
+  return [{ value: answer, x: answerX, y }, ...wrong.map((value, i) => ({ value, x: places[i], y }))];
+}
+
 function spawnRow(s: GameState, tuning: Tuning, y: number, rng: Rng): void {
   const { speed, spacing, gap, count } = tuning;
   // 前の列をぬけてから次の列が来るまでに、よゆうをもって動ける距離
@@ -136,6 +168,12 @@ function spawnRow(s: GameState, tuning: Tuning, y: number, rng: Rng): void {
   const gapX = lo + rng() * (hi - lo);
   s.lastGapX = gapX;
   s.rows.push({ y, gapX });
+  const numbers = isNumberRow(s);
+  s.rowCount++;
+  if (numbers) {
+    s.numbers.push(...placeNumbers(s.problem!, gapX, y, rng));
+    return;
+  }
 
   const world = worldOf(s.stage);
   const placed: Obstacle[] = [];
@@ -180,12 +218,25 @@ export function touches(o: Obstacle, x: number, y: number, r: number): boolean {
   return dx * dx + dy * dy < r * r;
 }
 
-// ステージを通りぬけた: 星をもらい、背景が次へ変わりはじめる
+// 数字を取った。合っていれば星をもらう。ちがっても、そのまま進む
+function checkNumbers(s: GameState, events: GameEvent[]): void {
+  const { x, y } = s.player;
+  const taken = s.numbers.find(n => Math.hypot(n.x - x, n.y - y) < NUMBER_R + PLAYER_HIT_R);
+  if (!taken) return;
+  s.answered = taken.value === s.problem!.answer ? 'correct' : 'wrong';
+  if (s.answered === 'correct') s.stars++;
+  s.numbers = [];
+  s.impact = { x: taken.x, y: taken.y };
+  events.push(s.answered);
+}
+
+// ステージを通りぬけた: 星をもらい（計算があるときは、数字を取ったときにもらう）、背景が次へ変わりはじめる
 function passStage(s: GameState, events: GameEvent[]): void {
   s.pad!.passed = true;
   s.fromStage = s.stage;
   s.fadeFrom = s.dist;
   enterStage(s, s.pad!.nextStage);
+  if (s.mathLevel !== null) return;
   s.stars++;
   events.push('star');
 }
@@ -200,6 +251,7 @@ function checkPad(s: GameState, events: GameEvent[]): void {
     // 通りすぎてから追いかけて踏んだときは、もう次の列が来ている。残すと再開後の列と重なる
     s.obstacles = [];
     s.rows = [];
+    s.numbers = [];
     s.ufos = [];
     s.lastGapX = s.player.x;
     s.saveStage = pad.nextStage;
@@ -292,6 +344,11 @@ export function movePlayer(s: GameState, dt: number): void {
 export function step(s: GameState, elapsed: number, rng: Rng): GameEvent[] {
   const events: GameEvent[] = [];
   if (s.mode !== 'run') return events;
+  if (s.mathLevel !== null && !s.problem) {
+    s.problem = makeProblem(s.mathLevel, rng);
+    s.mode = 'quiz';
+    return events;
+  }
   const dt = clamp(elapsed, 0, MAX_DT);
   const tuning = tuningFor(s.age, s.stage);
   const move = tuning.speed * dt;
@@ -303,6 +360,8 @@ export function step(s: GameState, elapsed: number, rng: Rng): GameEvent[] {
 
   for (const o of s.obstacles) o.y += move;
   for (const r of s.rows) r.y += move;
+  for (const n of s.numbers) n.y += move;
+  s.numbers = s.numbers.filter(n => n.y < 1150);
   s.obstacles = s.obstacles.filter(o => o.y < 1150);
   s.rows = s.rows.filter(r => r.y < 1150);
   if (s.pad) {
@@ -323,6 +382,7 @@ export function step(s: GameState, elapsed: number, rng: Rng): GameEvent[] {
   stepUfos(s, tuning, dt, rng);
   moveShot(s, dt, events);
 
+  checkNumbers(s, events);
   checkPad(s, events);
   if (s.mode === 'run') checkHit(s, events);
   return events;
