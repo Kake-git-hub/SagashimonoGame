@@ -6,7 +6,7 @@ export const FIELD_H = 800;
 // 縦長のスマホでは上に余白ができるので、その外から流れてくるようにする
 export const SPAWN_Y = -330;
 
-export const STAGE_SECONDS = 30;
+export const STAGE_SECONDS = 20;
 export const QUIET_SECONDS = 2;    // 再開・ステージのはじめに、何も来ない時間
 export const PLAYER_START = { x: FIELD_W / 2, y: 640 };
 export const PLAYER_W = 56;        // 見た目の幅
