@@ -65,7 +65,7 @@ export interface GameState {
   rows: Row[];
   nextRowIn: number;        // 次の列までの距離
   lastGapX: number;
-  ufo: Ufo | null;
+  ufos: Ufo[];              // 宇宙船（3 体で 1 組。age が負の間は、まだ出ていない）
   nextUfoAt: number;
   pad: RestPad | null;
   stars: number;

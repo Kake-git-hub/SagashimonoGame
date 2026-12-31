@@ -42,7 +42,7 @@ describe('ふたりで きょうそう', () => {
     expect(r.winner).toBe(0);
     expect(r.racers[0].finish!).toBeLessThan(r.racers[1].finish! * 0.75);
   });
-  it('ふつうの位置で約 30 秒', () => {
+  it('ふつうの位置で約 20 秒', () => {
     const r = race();
     finishBoth(r, [640, 640]);
     expect(Math.abs(r.racers[0].finish! - STAGE_SECONDS)).toBeLessThan(2);
@@ -89,9 +89,10 @@ describe('ふたりで きょうそう', () => {
     expect(RACE_GAP).toBeGreaterThanOrEqual(PLAYER_W * 2);
     let ufos = 0;
     WORLDS.forEach((_, world) => {
-      for (let seed = 0; seed < 40; seed++) {
+      for (let seed = 0; seed < 60; seed++) {
         const r = race(world, seed);
         ufos += r.course.ufos.length;
+        for (const u of r.course.ufos) expect(u.lanes).toHaveLength(3);
         for (const row of r.course.rows) for (const o of row.obstacles) {
           expect(Math.abs(o.x - row.gapX) - SIZES[o.kind].w / 2).toBeGreaterThanOrEqual(RACE_GAP / 2 - 0.01);
         }

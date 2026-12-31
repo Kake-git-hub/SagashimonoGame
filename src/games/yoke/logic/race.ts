@@ -5,11 +5,12 @@
  */
 import { GameEvent, GameState, Obstacle } from '../types';
 import {
-  BEAM_HALF_W, BEAM_MARGIN, FIELD_W, GRACE_SECONDS, MAX_DT, MAX_OBSTACLE_H, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED,
-  PLAYER_START, ROW_JITTER, SIZES, SPAWN_Y, STAGE_SECONDS, UFO_BEAM, UFO_ENTER, UFO_LEAVE, UFO_WARN, WORLDS,
+  FIELD_W, GRACE_SECONDS, MAX_DT, MAX_OBSTACLE_H, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED,
+  PLAYER_START, ROW_JITTER, SIZES, SPAWN_Y, STAGE_SECONDS, WORLDS,
 } from './config';
-import { beamOn, createGame, movePlayer, touches } from './engine';
+import { createGame, movePlayer, touches } from './engine';
 import { EMPTY_BAG } from './items';
+import { beamHits, createWave, limitToBand, moveUfos, pickLanes, WAVE_SECONDS } from './ufo';
 
 export type Level = 'easy' | 'normal' | 'hard';
 
@@ -30,7 +31,7 @@ export interface CourseRow {
 export interface Course {
   world: number;
   rows: CourseRow[];
-  ufos: { at: number; x: number }[];
+  ufos: { at: number; lanes: number[] }[]; // 3 体で 1 組;
   goalAt: number;
 }
 
@@ -56,12 +57,13 @@ export function raceSpeed(y: number): number {
   return BASE_SPEED * (SLOWEST + (FASTEST - SLOWEST) * k);
 }
 
-function createRow(at: number, lastGapX: number, world: number, rng: () => number): CourseRow {
+function createRow(at: number, gaps: number[], world: number, rng: () => number): CourseRow {
   const free = SPACING - MAX_OBSTACLE_H - ROW_JITTER * 2 - PLAYER_HIT_R * 2;
   const reach = (free / (BASE_SPEED * FASTEST)) * PLAYER_SPEED * 0.75;
   const edge = RACE_GAP / 2 + 10;
-  const lo = Math.max(edge, lastGapX - reach);
-  const hi = Math.min(FIELD_W - edge, lastGapX + reach);
+  const lastGapX = gaps[gaps.length - 1] ?? FIELD_W / 2;
+  let [lo, hi] = [Math.max(edge, lastGapX - reach), Math.min(FIELD_W - edge, lastGapX + reach)];
+  if (WORLDS[world].ufo) [lo, hi] = limitToBand([lo, hi], gaps.slice(1 - UFO_ROWS));
   const gapX = lo + rng() * (hi - lo);
   const { kinds } = WORLDS[world];
   const obstacles: Obstacle[] = [];
@@ -78,24 +80,22 @@ function createRow(at: number, lastGapX: number, world: number, rng: () => numbe
 }
 
 // 宇宙船は、撃ち終わるまでに関わる列のすき間の外にだけ置く
+const UFO_TRAVEL = BASE_SPEED * FASTEST * WAVE_SECONDS;
+const UFO_REACH = UFO_TRAVEL + PLAYER_BOUNDS.maxY - PLAYER_BOUNDS.minY + SPACING * 2;
+const UFO_ROWS = Math.ceil(UFO_REACH / SPACING); // いちどに関わる列の数（いちばん多いとき）
+
 function placeUfos(rows: CourseRow[], rng: () => number): Course['ufos'] {
   const ufos: Course['ufos'] = [];
-  const travel = BASE_SPEED * FASTEST * (UFO_ENTER + UFO_WARN + UFO_BEAM);
   const end = rows[rows.length - 1].at;
   for (let at = 900; at < end;) {
-    const gaps = rows
-      .filter(r => r.at > at + SPAWN_Y - PLAYER_BOUNDS.maxY - SPACING && r.at < at + travel + SPAWN_Y - PLAYER_BOUNDS.minY + SPACING)
-      .map(r => r.gapX);
-    const left = Math.min(...gaps) - BEAM_MARGIN;
-    const right = Math.max(...gaps) + BEAM_MARGIN;
-    const options: number[] = [];
-    if (left >= 50) options.push(50 + rng() * (left - 50));
-    if (right <= FIELD_W - 50) options.push(right + rng() * (FIELD_W - 50 - right));
-    if (gaps.length === 0 || options.length === 0) {
+    const from = at + SPAWN_Y - PLAYER_BOUNDS.maxY - SPACING;
+    const gaps = rows.filter(r => r.at > from && r.at < from + UFO_REACH).map(r => r.gapX);
+    const lanes = pickLanes(gaps, rng() * FIELD_W, rng);
+    if (!lanes) {
       at += 60;
       continue;
     }
-    ufos.push({ at, x: options[Math.floor(rng() * options.length)] });
+    ufos.push({ at, lanes });
     at += 1100 + rng() * 400;
   }
   return ufos;
@@ -104,11 +104,8 @@ function placeUfos(rows: CourseRow[], rng: () => number): Course['ufos'] {
 export function createCourse(world: number, rng: () => number): Course {
   const goalAt = STAGE_SECONDS * raceSpeed(PLAYER_START.y) + SPAWN_Y - PLAYER_START.y;
   const rows: CourseRow[] = [];
-  let gapX = FIELD_W / 2;
   for (let at = 150; at < goalAt - SPACING * 1.2; at += SPACING) {
-    const row = createRow(at, gapX, world, rng);
-    gapX = row.gapX;
-    rows.push(row);
+    rows.push(createRow(at, rows.map(r => r.gapX), world, rng));
   }
   return { world, rows, ufos: WORLDS[world].ufo ? placeUfos(rows, rng) : [], goalAt };
 }
@@ -140,10 +137,7 @@ function stepRacer(race: Race, i: number, dt: number): GameEvent[] {
   const racer = race.racers[i];
   const { s } = racer;
   if (racer.finish !== null) return [];
-  if (s.ufo) {
-    s.ufo.age += dt;
-    if (s.ufo.age > UFO_ENTER + UFO_WARN + UFO_BEAM + UFO_LEAVE) s.ufo = null;
-  }
+  s.ufos = moveUfos(s.ufos, dt);
   if (racer.stun > 0) {
     racer.stun = Math.max(0, racer.stun - dt);
     if (racer.stun === 0) racer.graceLeft = GRACE_SECONDS;
@@ -169,17 +163,17 @@ function stepRacer(race: Race, i: number, dt: number): GameEvent[] {
     const count = Math.max(1, row.obstacles.length - FEWER[racer.level]);
     s.obstacles.push(...row.obstacles.slice(0, count).map(o => ({ ...o, y: o.y + late })));
   }
-  if (racer.nextUfo < ufos.length && ufos[racer.nextUfo].at <= s.dist) s.ufo = { x: ufos[racer.nextUfo++].x, age: 0 };
+  if (racer.nextUfo < ufos.length && ufos[racer.nextUfo].at <= s.dist) s.ufos.push(...createWave(ufos[racer.nextUfo++].lanes));
 
   if (goalY(race, i) >= s.player.y) {
     racer.finish = race.clock;
-    s.ufo = null;
+    s.ufos = [];
     return ['star'];
   }
   if (racer.graceLeft > 0) return [];
   const { x, y } = s.player;
   const index = s.obstacles.findIndex(o => touches(o, x, y, PLAYER_HIT_R));
-  const beam = beamOn(s) && Math.abs(s.ufo!.x - x) < BEAM_HALF_W + PLAYER_HIT_R;
+  const beam = beamHits(s.ufos, x);
   if (index < 0 && !beam) return [];
   if (index >= 0) s.obstacles.splice(index, 1);
   racer.stun = STUN_SECONDS;

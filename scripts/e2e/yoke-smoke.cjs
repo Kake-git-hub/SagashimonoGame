@@ -113,7 +113,7 @@ async function run(label, viewport) {
     await setup(page, `s.stage = ${stage}; s.fromStage = null; s.time = 3; s.nextRowIn = 0; s.nextUfoAt = 5; s.graceLeft = 0; s.obstacles = []; s.rows = [];
       s.pad = null; s.stars = 30; s.bag = { gun: 3, shoes: 1, shield: 1, ghost: 1 };
       s.item = ['shoes', 'gun', 'ghost', 'shield', 'shield'][${stage}]; s.ghostLeft = ${stage === 2 ? 20 : 0}; s.graceLeft = ${stage === 2 ? 0 : 60};`);
-    if (stage === 4) await page.waitForFunction(() => window.__yokeDebug.ufo && window.__yokeDebug.ufo.age > 1.7, null, { timeout: 20000 });
+    if (stage === 4) await page.waitForFunction(() => window.__yokeDebug.ufos.length === 3 && window.__yokeDebug.ufos[0].age > 1.7, null, { timeout: 20000 });
     else await page.waitForTimeout(5000);
     if (stage === 1) await setup(page, 's.shot = { x: s.player.x, y: 500 }');
     if (stage === 3) await setup(page, `s.guardLeft = 5; s.flung.push({ kind: 'cloud', x: s.player.x + 90, y: s.player.y - 130, vx: 500, age: 0.2 })`);
@@ -125,7 +125,7 @@ async function run(label, viewport) {
 
   // スペースキーでアイテム（一時停止のボタンに合わせてあっても、止まらずに使える）
   for (const [item, used] of [['gun', 's.shot !== null'], ['shield', 's.guardLeft > 0'], ['ghost', 's.ghostLeft > 19']]) {
-    await setup(page, `s.obstacles = []; s.ufo = null; s.nextRowIn = 9999; s.pad = null; s.item = '${item}'; s.bag = { gun: 3, shoes: 1, shield: 1, ghost: 1 };
+    await setup(page, `s.obstacles = []; s.ufos = []; s.nextRowIn = 9999; s.pad = null; s.item = '${item}'; s.bag = { gun: 3, shoes: 1, shield: 1, ghost: 1 };
       s.shot = null; s.guardLeft = 0; s.guardWait = 0; s.ghostLeft = 0;`);
     await page.focus('button[aria-label="いちじていし"]');
     await page.keyboard.press('Space');
