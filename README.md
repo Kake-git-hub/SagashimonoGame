@@ -13,7 +13,7 @@
 | 🏃 よけよけロード | 上から流れてくる岩・車・サボテン・雲・流れ星・宇宙船のビームをよけて進む、終わりのない縦スクロールゲーム。あつめた星（10〜40 個）を、じゅう・はやいくつ・たて・とうめい と交換できる | 公開中（[設計書](docs/superpowers/specs/2026-12-31-yoke-scroll-game-design.md)） |
 | 💄 マジックメイクミラー | インカメラに映した顔を指でなぞっておけしょうを塗ったり（顔認識で、塗った所が顔に付いてくる）、塗る場所と向きを矢印で案内したりする鏡 | 試作中（[計画書](docs/お化粧アプリ計画.md)） |
 
-URL: https://kake-git-hub.github.io/SagashimonoGame/
+URL: https://kake-git-hub.github.io/SagashimonoGame/ （ホーム画面の下にある紹介用の QR コードは `public/icons/site-qr.png`。URL を変えたら作り直す）
 
 ## 技術スタック
 

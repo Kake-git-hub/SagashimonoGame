@@ -143,6 +143,19 @@ export function HomeScreen({ profile, onSelectGame, onSwitchProfile, onOpenParen
             );
           })}
         </div>
+        <section style={styles.share} aria-label="あそびひろばの しょうかい">
+          <img
+            src={`${import.meta.env.BASE_URL}icons/site-qr.png`}
+            alt="あそびひろばの QRコード"
+            width={160}
+            height={160}
+            style={styles.shareQr}
+          />
+          <div>
+            <h2 style={styles.shareTitle}>📱 おともだちに しょうかい</h2>
+            <p style={styles.shareText}>スマホや タブレットの カメラで よみとると、あそびひろばが ひらくよ</p>
+          </div>
+        </section>
         <div style={styles.buildRow}>
           <p style={styles.buildInfo}>バージョン: {buildTime}</p>
           <button onClick={handleUpdateButton} style={{ ...styles.updateButton, ...(updateReady ? styles.updateButtonReady : {}) }}>
@@ -284,6 +297,34 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '0.95rem',
     color: '#4a90d9',
     fontWeight: 'bold',
+  },
+  share: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '12px 20px',
+    maxWidth: '820px',
+    margin: '24px auto 0',
+    padding: '16px',
+    backgroundColor: 'white',
+    borderRadius: '20px',
+    boxShadow: '0 4px 14px rgba(0,0,0,0.12)',
+    textAlign: 'center',
+  },
+  shareQr: {
+    display: 'block',
+  },
+  shareTitle: {
+    margin: '0 0 6px',
+    fontSize: '1.2rem',
+    color: '#333',
+  },
+  shareText: {
+    margin: 0,
+    maxWidth: '300px',
+    fontSize: '1rem',
+    color: '#666',
   },
   buildRow: {
     display: 'flex',
