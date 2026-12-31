@@ -100,6 +100,13 @@ const brokenImages = page => page.$$eval('img', imgs => imgs.filter(i => !i.comp
   await page.waitForSelector('.yoke-canvas', { timeout: 15000 });
   console.log('offline yoke OK');
 
+  await page.goto(BASE);
+  await page.waitForSelector('text=あそぶゲームをえらんでね', { timeout: 15000 });
+  await page.click('text=ぐんぐん やまのぼり');
+  await page.click('button[aria-label="うらやまに のぼる"]', { timeout: 15000 });
+  await page.waitForSelector('.yama-canvas', { timeout: 15000 });
+  console.log('offline yama OK');
+
   await page.goto(`${BASE}?makeupdebug=1`);
   await page.waitForSelector('text=あそぶゲームをえらんでね', { timeout: 15000 });
   await openMirror();

@@ -20,6 +20,8 @@ const NejiApp = lazy(() => import('./games/neji/NejiApp'));
 const MakeupApp = lazy(() => import('./games/makeup/MakeupApp'));
 // よけよけロードも、選ばれたときだけ読み込む
 const YokeApp = lazy(() => import('./games/yoke/YokeApp'));
+// ぐんぐん やまのぼりも、選ばれたときだけ読み込む
+const YamaApp = lazy(() => import('./games/yama/YamaApp'));
 
 // アプリ全体の画面: プロフィール選択 / ホーム（ゲーム選択）/ おうちのひと設定 / いずれかのゲーム
 type AppScreen = 'profile' | 'home' | 'parent' | GameId;
@@ -147,6 +149,14 @@ function App() {
       content = (
         <Suspense fallback={<LoadingScreen />}>
           <YokeApp onExit={goHome} />
+        </Suspense>
+      );
+      break;
+
+    case 'yama':
+      content = (
+        <Suspense fallback={<LoadingScreen />}>
+          <YamaApp onExit={goHome} />
         </Suspense>
       );
       break;

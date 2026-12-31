@@ -1,0 +1,227 @@
+/* ぐんぐん やまのぼり: 山を全面に敷き、HUD と左右の目じるしを重ねる */
+.yama-screen,
+.yama-title {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.yama-screen { background: #90caf9; }
+.yama-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.yama-chip {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 16px;
+  border: none;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #333;
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.yama-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 0 calc(12px + env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+.yama-hud button { pointer-events: auto; cursor: pointer; }
+.yama-hud span.yama-chip { min-width: 112px; }
+.yama-bar {
+  position: relative;
+  flex: 1;
+  height: 18px;
+  margin-right: 14px;
+  border: 3px solid #fff;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+}
+.yama-bar div { height: 100%; border-radius: 9px; background: #ffb300; transition: width 0.3s; }
+.yama-bar span {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.5rem;
+  line-height: 1;
+  filter: grayscale(1);
+  opacity: 0.8;
+}
+.yama-bar span.is-reached { filter: none; opacity: 1; }
+
+.yama-combo,
+.yama-hint,
+.yama-banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-weight: bold;
+  color: #fff;
+  text-shadow: 0 2px 0 #4e342e, 0 0 10px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+.yama-combo { top: calc(62px + env(safe-area-inset-top, 0px)); font-size: 1.7rem; color: #ffeb3b; animation: yama-pop 0.3s ease-out; }
+.yama-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); padding: 0 130px; font-size: 1.4rem; line-height: 1.4; }
+.yama-banner { top: 18%; font-size: 2.4rem; animation: yama-banner 2.4s ease-out forwards; }
+.yama-banner small { display: block; font-size: 1.3rem; }
+@keyframes yama-pop { from { transform: scale(1.6); } }
+@keyframes yama-banner {
+  0% { opacity: 0; transform: scale(0.6); }
+  15%, 70% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; }
+}
+
+/* 押す側の目じるし（実際は、画面の半分のどこを押してもよい） */
+.yama-pad {
+  position: absolute;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  width: 120px;
+  height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 5px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  background: rgba(90, 90, 90, 0.35);
+  color: #fff;
+  font-size: 2.8rem;
+  line-height: 1.1;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.yama-pad small { font-size: 1rem; font-weight: bold; }
+.yama-pad.is-left { left: calc(20px + env(safe-area-inset-left, 0px)); }
+.yama-pad.is-right { right: calc(20px + env(safe-area-inset-right, 0px)); }
+.yama-pad.is-next { opacity: 1; background: rgba(30, 136, 229, 0.85); border-color: #fff; }
+.yama-pad.is-hot { background: #ffca28; color: #4e342e; transform: scale(1.15); box-shadow: 0 0 28px 10px rgba(255, 235, 59, 0.8); }
+
+.yama-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow-y: auto;
+  z-index: 5;
+}
+/* 頂上では、旗とキャラクターが見えるように下へ寄せる */
+.yama-overlay.is-low { background: none; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.yama-overlay.is-low .yama-card { margin: auto auto 0; }
+.yama-card {
+  width: 100%;
+  max-width: 520px;
+  margin: auto;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border-radius: 24px;
+  background: #fff;
+  color: #333;
+  text-align: center;
+  font-size: 1.1rem;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+.yama-card h2 { font-size: 1.6rem; }
+.yama-note { font-size: 0.9rem; color: #666; }
+.yama-main,
+.yama-sub {
+  width: 100%;
+  max-width: 360px;
+  border: none;
+  border-radius: 30px;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.yama-main { padding: 13px 20px; background: #f4511e; color: #fff; font-size: 1.4rem; }
+.yama-sub { min-height: 44px; padding: 8px 20px; background: #eceff1; color: #455a64; font-size: 1.1rem; }
+.yama-main:disabled,
+.yama-sub:disabled { opacity: 0.55; }
+
+.yama-title { display: flex; flex-direction: column; background: linear-gradient(#90d0fb, #e8f5e9); }
+.yama-title-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+}
+.yama-title-header h1 { font-size: clamp(1.05rem, 5vw, 1.5rem); color: #333; white-space: nowrap; }
+.yama-home {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  color: #333;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.yama-title-body { flex: 1; overflow-y: auto; padding: 6px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.yama-lead {
+  max-width: 640px;
+  margin: 0 auto 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #333;
+  font-size: 1.15rem;
+  font-weight: bold;
+}
+.yama-lead span { font-size: 3rem; line-height: 1; }
+.yama-list { max-width: 640px; margin: 0 auto; padding: 0; display: flex; flex-direction: column; gap: 12px; list-style: none; }
+.yama-list li { padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; border-radius: 22px; background: #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12); }
+.yama-list li.is-locked { background: rgba(255, 255, 255, 0.55); }
+.yama-mountain {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 14px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 16px;
+  border: none;
+  background: none;
+  color: #333;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.yama-mountain-emoji { grid-row: span 2; font-size: 3rem; line-height: 1; }
+.yama-mountain-name { font-size: 1.35rem; font-weight: bold; }
+.yama-mountain-name small { margin-left: 10px; font-size: 1rem; color: #666; }
+.yama-mountain-state { font-size: 1.05rem; font-weight: bold; color: #d84315; }
+.is-locked .yama-mountain { cursor: default; }
+.is-locked .yama-mountain-state { color: #666; font-weight: normal; }
+
+@media (max-width: 500px) {
+  .yama-hud { gap: 8px; }
+  .yama-hud span.yama-chip { min-width: 92px; padding: 4px 10px; font-size: 1rem; }
+  .yama-pad { width: 96px; height: 96px; font-size: 2.2rem; }
+  .yama-hint { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); padding: 0 12px; font-size: 1.2rem; }
+}

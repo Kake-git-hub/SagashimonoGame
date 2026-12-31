@@ -175,7 +175,7 @@ export type ScreenMode = 'list' | 'game' | 'editor' | 'hunt';
 // === プラットフォーム（あそびひろば）共通 ===
 
 // 収録ゲームの ID
-export type GameId = 'sagashimono' | 'neji' | 'makeup' | 'yoke';
+export type GameId = 'sagashimono' | 'neji' | 'makeup' | 'yoke' | 'yama';
 
 // ホーム画面に表示するゲーム情報
 export interface GameInfo {
@@ -218,6 +218,14 @@ export const GAME_INFO: Record<GameId, GameInfo> = {
     description: 'おちてくるものをよけて、どこまでもすすもう！',
     emoji: '🏃',
     gradient: 'linear-gradient(135deg, #aed581 0%, #43a047 100%)',
+    available: true,
+  },
+  yama: {
+    id: 'yama',
+    name: 'ぐんぐん やまのぼり',
+    description: 'みぎ、ひだりと タイミングよくタップして、てっぺんまでのぼろう！',
+    emoji: '🧗',
+    gradient: 'linear-gradient(135deg, #81d4fa 0%, #5c6bc0 100%)',
     available: true,
   },
 };

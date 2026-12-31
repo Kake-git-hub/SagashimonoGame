@@ -5,6 +5,7 @@ import { getAllProgress } from '../services/storageService';
 import { fetchStageList } from '../games/neji/services/stageService';
 import { getNejiProgress } from '../games/neji/services/nejiStorageService';
 import { getYokeProgress } from '../games/yoke/services/yokeStorageService';
+import { getYamaProgress } from '../games/yama/services/yamaStorageService';
 import { useIsTablet } from '../hooks/useMediaQuery';
 import { Profile } from '../services/profileService';
 import { applyPwaUpdate, checkForUpdate } from '../services/pwaUpdateService';
@@ -89,8 +90,9 @@ export function HomeScreen({ profile, onSelectGame, onSwitchProfile, onOpenParen
     return () => { cancelled = true; };
   }, []);
 
-  const games: GameId[] = ['sagashimono', 'neji', 'yoke', 'makeup'];
+  const games: GameId[] = ['sagashimono', 'neji', 'yoke', 'yama', 'makeup'];
   const yokeStars = getYokeProgress().stars;
+  const yamaFlags = getYamaProgress().flags;
   const buildTime = new Date(__BUILD_TIME__).toLocaleString('ja-JP', {
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
   });
@@ -138,6 +140,7 @@ export function HomeScreen({ profile, onSelectGame, onSwitchProfile, onOpenParen
                     </p>
                   )}
                   {gameId === 'yoke' && yokeStars > 0 && <p style={styles.cardCount}>⭐ {yokeStars}</p>}
+                  {gameId === 'yama' && yamaFlags > 0 && <p style={styles.cardCount}>🚩 {yamaFlags}</p>}
                 </div>
               </button>
             );
