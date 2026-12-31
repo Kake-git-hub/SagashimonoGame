@@ -16,7 +16,13 @@ export const PLAYER_BOUNDS = { minX: 30, maxX: FIELD_W - 30, minY: 400, maxY: FI
 export const PLAYER_SPEED = 480;
 export const SHOES_SPEED = 760;
 
-export const FLY_SECONDS = 4;
+export const GHOST_SECONDS = 20;
+export const GHOST_WARN_SECONDS = 3;   // 切れる前に点滅する時間
+export const GUARD_SECONDS = 0.5;
+export const GUARD_WAIT_SECONDS = 1;   // 下ろしてから、次に構えられるまで
+export const GUARD_R = 40;             // 構えている間に弾ける半径
+export const SHOT_SPEED = 1100;
+export const SHOT_R = 12;
 export const GRACE_SECONDS = 1;
 export const MAX_DT = 0.05;
 
@@ -80,18 +86,18 @@ export function tuningFor(age: number, stage: number): Tuning {
 
 export interface ItemInfo {
   id: ItemId;
-  stars: number; // この数でもらえる
+  stars: number; // 交換に要る星
   name: string;
   emoji: string;
   description: string;
-  uses: number;
+  uses: number;  // 交換したときの残り
 }
 
 export const ITEMS: ItemInfo[] = [
-  { id: 'shoes', stars: 10, name: 'はやいくつ', emoji: '👟', description: 'いつも はやく うごける', uses: 0 },
-  { id: 'wings', stars: 20, name: 'はね', emoji: '🪶', description: 'ボタンで そらを とべる（1かい）', uses: 1 },
-  { id: 'hammer', stars: 30, name: 'ハンマー', emoji: '🔨', description: 'ぶつかっても 3かい こわせる', uses: 3 },
+  { id: 'gun', stars: 10, name: 'じゅう', emoji: '🔫', description: 'うって 3かい こわせる', uses: 3 },
+  { id: 'shoes', stars: 20, name: 'はやいくつ', emoji: '👟', description: 'ずっと はやく うごける', uses: 1 },
+  { id: 'shield', stars: 30, name: 'たて', emoji: '🛡️', description: 'あたる しゅんかんに おして はじく', uses: 1 },
+  { id: 'ghost', stars: 40, name: 'とうめい', emoji: '👻', description: '20びょう あたっても へいき（1かい）', uses: 1 },
 ];
 
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS.find(i => i.id === id)!;
-export const ownedItems = (stars: number): ItemId[] => ITEMS.filter(i => stars >= i.stars).map(i => i.id);

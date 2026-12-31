@@ -5,7 +5,7 @@ import { ItemPicker } from './components/ItemPicker';
 import { YokeGameScreen } from './components/YokeGameScreen';
 import { worldOf } from './logic/config';
 import { getYokeProgress, saveYokeProgress } from './services/yokeStorageService';
-import { ItemId, YokeProgress } from './types';
+import { YokeProgress } from './types';
 import './yoke.css';
 
 interface Props {
@@ -35,7 +35,6 @@ export default function YokeApp({ onExit }: Props) {
     );
   }
 
-  const selectItem = (item: ItemId) => save({ ...progress, item });
   const restart = () => {
     save({ ...progress, saveStage: 0 });
     setConfirming(false);
@@ -65,8 +64,8 @@ export default function YokeApp({ onExit }: Props) {
             <button className="yoke-main" disabled={!ready} onClick={() => setPlaying(true)}>▶ はじめる</button>
           )}
         </div>
-        <h2>もっていく アイテム</h2>
-        <ItemPicker stars={progress.stars} selected={progress.item} onSelect={selectItem} />
+        <h2>ほしと こうかん・もっていく アイテム</h2>
+        <ItemPicker wallet={progress} onChange={wallet => save({ ...progress, ...wallet })} />
       </div>
       {confirming && (
         <div className="yoke-overlay" role="dialog" aria-label="さいしょから">

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { GameEvent, GameState, YokeProgress } from '../types';
-import { closeGift, createGame, leaveRest, retry, selectItem, step, toProgress, flap } from './engine';
+import { GameEvent, GameState, ItemId, YokeProgress } from '../types';
+import { activate, createGame, leaveRest, retry, step, toProgress } from './engine';
 import {
-  FLY_SECONDS, MAX_OBSTACLE_H, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, PLAYER_W, ROW_JITTER, SHOES_SPEED, SIZES, STAGE_SECONDS, tuningFor,
+  GUARD_SECONDS, MAX_OBSTACLE_H, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, PLAYER_W, ROW_JITTER, SHOES_SPEED, SIZES, STAGE_SECONDS, tuningFor,
 } from './config';
+import { EMPTY_BAG, exchange } from './items';
 
 const DT = 1 / 60;
 function seeded(seed: number): () => number {
@@ -16,7 +17,7 @@ function seeded(seed: number): () => number {
   };
 }
 const game = (p: Partial<YokeProgress> = {}, age = 6) =>
-  createGame({ progress: { stars: 0, saveStage: 0, item: null, ...p }, age });
+  createGame({ progress: { stars: 0, saveStage: 0, item: null, bag: EMPTY_BAG, ...p }, age });
 
 // すき間をたどるロボット
 function steer(s: GameState, stepOnPad: boolean) {
@@ -83,81 +84,108 @@ describe('休憩ゾーンと戻り先', () => {
 });
 
 describe('星とアイテム', () => {
-  it('10 個目: 星 → お祝い → 休憩 の順。アイテムは自動で選ばれ、セーブも残る', () => {
-    const s = game({ stars: 9 });
-    expect(playStage(s, seeded(5), true)).toEqual(['star', 'gift', 'rest']);
-    expect([s.mode, s.gift]).toEqual(['gift', 'shoes']);
-    expect(toProgress(s)).toEqual({ stars: 10, saveStage: 1, item: 'shoes' });
-    closeGift(s);
-    expect(s.mode).toBe('rest');
+  const holding = (item: ItemId) => {
+    const s = game({ stars: 99 });
+    Object.assign(s, exchange(s, item));
+    return s;
+  };
+  const wait = (s: GameState, seconds: number) => {
+    for (let t = 0; t < seconds - DT / 2; t += DT) { step(s, DT, seeded(1)); s.obstacles = []; }
+  };
+  it('ステージを抜けるたびに 1 個。40 をこえても増える', () => {
+    const s = game({ stars: 40 });
+    expect(playStage(s, seeded(5), true)).toEqual(['star', 'rest']);
+    expect(s.stars).toBe(41);
   });
-  it('20・30 個目、踏まなくてももらえて、すぐ使える', () => {
-    for (const [stars, item, uses] of [[19, 'wings', 1], [29, 'hammer', 3]] as const) {
-      const s = game({ stars });
-      expect(playStage(s, seeded(6), false)).toEqual(['star', 'gift']);
-      expect([s.item, s.uses]).toEqual([item, uses]);
-      closeGift(s);
-      expect(s.mode).toBe('run');
+  it('じゅう: 当てて 3 回こわすと、なくなる。外れても減らない', () => {
+    const s = holding('gun');
+    expect(activate(s)).toBe(true);
+    expect(activate(s)).toBe(false); // 1 発ずつ
+    wait(s, 1);
+    expect([s.shot, s.bag.gun]).toEqual([null, 3]);
+    for (let i = 2; i >= 0; i--) {
+      s.obstacles.push({ kind: 'rock', x: s.player.x, y: 300, variant: 0 });
+      expect(activate(s)).toBe(true);
+      const events: GameEvent[] = [];
+      for (let k = 0; k < 30; k++) events.push(...step(s, DT, seeded(1)));
+      expect(events).toEqual(['break']);
+      expect(s.obstacles.filter(o => o.y > 0)).toHaveLength(0);
+      expect(s.bag.gun).toBe(i);
     }
+    expect([s.item, activate(s)]).toEqual([null, false]);
   });
-  it('31 個目からは星だけ', () => {
-    expect(playStage(game({ stars: 30 }), seeded(7), false)).toEqual(['star']);
+  it('じゅうで宇宙船もこわせる（ビームも止まる）', () => {
+    const s = holding('gun');
+    s.ufo = { x: s.player.x, age: 0.7 };
+    activate(s);
+    const events: GameEvent[] = [];
+    for (let k = 0; k < 60; k++) events.push(...step(s, DT, seeded(1)));
+    expect(events).toEqual(['break']);
+    expect(s.ufo).toBeNull();
   });
   it('くつは速い', () => {
     const run = (s: GameState) => { s.target.x = 560; const x = s.player.x; step(s, DT, seeded(1)); return s.player.x - x; };
     expect(run(game())).toBeCloseTo(PLAYER_SPEED * DT);
-    expect(run(game({ stars: 10, item: 'shoes' }))).toBeCloseTo(SHOES_SPEED * DT);
+    expect(run(holding('shoes'))).toBeCloseTo(SHOES_SPEED * DT);
   });
-  it('はね: 4 秒ぶつからず、1 回だけ。戻ると回復する', () => {
-    const s = game({ stars: 20, item: 'wings' });
-    expect(flap(s)).toBe(true);
-    expect(flap(s)).toBe(false);
-    expect(crash(s)).toEqual([]);
-    s.obstacles = [];
-    for (let t = 0; t < FLY_SECONDS + 0.5; t += DT) step(s, DT, seeded(1));
-    s.obstacles = [];
-    expect(crash(s)).toEqual([]); // 切れた直後の 1 秒
-    s.obstacles = [];
-    for (let t = 0; t < 1; t += DT) step(s, DT, seeded(1));
-    s.obstacles = [];
-    expect(flap(s)).toBe(false);
-    expect(crash(s)).toEqual(['hit']);
-    retry(s);
-    expect(flap(s)).toBe(true);
-  });
-  it('ハンマー: 3 回こわして、4 回目で戻る', () => {
-    const s = game({ stars: 30, item: 'hammer' });
-    for (let i = 0; i < 3; i++) {
-      expect(crash(s)).toEqual(['break']);
-      expect(s.obstacles).toHaveLength(0);
-      expect(crash(s)).toEqual([]); // 直後はぶつからない
-      s.obstacles = [];
-      s.graceLeft = 0;
+  it('たて: 構えている 0.5 秒だけ弾く。下ろして 1 秒は構えられない。何度でも使える', () => {
+    const s = holding('shield');
+    for (let i = 0; i < 5; i++) {
+      expect(activate(s)).toBe(true);
+      expect(crash(s)).toEqual(['guard']);
+      expect([s.obstacles.length, s.flung.length > 0]).toEqual([0, true]);
+      wait(s, GUARD_SECONDS);
+      expect(activate(s)).toBe(false);
+      wait(s, 1.05);
     }
+    activate(s);
+    wait(s, GUARD_SECONDS + 0.05);
+    expect(crash(s)).toEqual(['hit']); // 早すぎた
+    retry(s);
+    expect(s.item).toBe('shield');
+  });
+  it('たてでビームも弾く（撃ち終わるまで当たらない）', () => {
+    const s = holding('shield');
+    s.ufo = { x: s.player.x, age: 1.4 };
+    activate(s);
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 60; i++) events.push(...step(s, DT, seeded(1)));
+    expect(events).toEqual(['guard']);
+  });
+  it('とうめい: 20 秒だけ当たっても平気。1 回でなくなる', () => {
+    const s = holding('ghost');
+    expect(activate(s)).toBe(true);
+    expect([s.item, s.bag.ghost, activate(s)]).toEqual([null, 0, false]);
+    for (let t = 0; t < 19.9; t += DT) {
+      s.obstacles = [{ kind: 'rock', x: s.player.x, y: s.player.y, variant: 0 }];
+      expect(step(s, DT, seeded(1))).toEqual([]);
+    }
+    s.obstacles = [];
+    wait(s, 1.3);
     expect(crash(s)).toEqual(['hit']);
   });
-  it('ビームも 1 回分で防ぐ', () => {
-    const s = game({ stars: 30, item: 'hammer' });
-    s.ufo = { x: s.player.x, age: 1.7 };
-    expect(step(s, DT, seeded(1))).toEqual(['break']);
-    for (let i = 0; i < 50; i++) step(s, DT, seeded(1));
-    expect(s.uses).toBe(2);
+  it('とうめいは、休憩しても残り時間が続く', () => {
+    const s = holding('ghost');
+    s.time = 30;
+    s.nextRowIn = 9999;
+    activate(s);
+    s.pad = { x: s.player.x, y: s.player.y, nextStage: 1, passed: false, used: false };
+    step(s, DT, seeded(1));
+    expect(s.mode).toBe('rest');
+    leaveRest(s);
+    expect(s.ghostLeft).toBeGreaterThan(19);
   });
   it('予告のあいだのビームには当たらない', () => {
     const s = game();
     s.ufo = { x: s.player.x, age: 1 };
     expect(step(s, DT, seeded(1))).toEqual([]);
   });
-  it('持っていないアイテムは選べない。休憩で替えると満タン', () => {
-    const s = game({ stars: 30, item: 'hammer' });
+  it('ぶつかっても、星と残りのアイテムはなくならない', () => {
+    const s = holding('gun');
+    s.stars = 7;
     crash(s);
-    playStage(s, seeded(8), true);
-    expect(s.uses).toBe(3);
-    selectItem(s, 'wings');
-    expect([s.item, s.uses]).toEqual(['wings', 1]);
-    const t = game({ stars: 10 });
-    selectItem(t, 'hammer');
-    expect(t.item).toBeNull();
+    retry(s);
+    expect(toProgress(s)).toMatchObject({ stars: 7, item: 'gun', bag: { gun: 3 } });
   });
 });
 

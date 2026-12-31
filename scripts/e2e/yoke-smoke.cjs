@@ -3,7 +3,7 @@ const { launch, gotoHome, report, BASE, OUT } = require('./common.cjs');
 
 const state = page => page.evaluate(() => {
   const s = window.__yokeDebug;
-  return { mode: s.mode, stage: s.stage, time: s.time, x: s.player.x, y: s.player.y, stars: s.stars, saveStage: s.saveStage, uses: s.uses };
+  return { mode: s.mode, stage: s.stage, time: s.time, x: s.player.x, y: s.player.y, stars: s.stars, saveStage: s.saveStage, item: s.item, bag: s.bag };
 });
 const setup = (page, code) => page.evaluate(`{ const s = window.__yokeDebug; ${code} }`);
 const mode = (page, m) => page.waitForFunction(m => window.__yokeDebug.mode === m, m, { timeout: 10000 });
@@ -14,7 +14,7 @@ function check(ok, message) {
 async function open(page) {
   await gotoHome(page, `${BASE}?yokedebug=1`);
   await page.click('text=よけよけロード');
-  await page.waitForSelector('text=もっていく アイテム');
+  await page.waitForSelector('text=ほしと こうかん');
 }
 // ものを止めて、休憩ゾーンを足もとへ流す
 const bringPad = page => setup(page, `s.obstacles = []; s.rows = []; s.time = 30; s.nextRowIn = 9999;
@@ -68,17 +68,24 @@ async function run(label, viewport) {
   await page.click('button:has-text("つづける")');
   console.log(label, '回転・一時停止 OK');
 
-  // 10 個目の星 → お祝い → 休憩
-  await setup(page, 's.stars = 9');
+  // 休憩（セーブ）→ 星 10 個で じゅうと交換（星は 0 に）→ 撃ってこわす
+  await setup(page, 's.stars = 12');
   await bringPad(page);
-  await mode(page, 'gift');
-  await page.screenshot({ path: `${OUT}/yoke-${label}-gift.png` });
-  await page.click('button:has-text("やったー！")');
   await page.waitForSelector('text=ここまで セーブしたよ');
   await page.waitForTimeout(1000);
   await page.screenshot({ path: `${OUT}/yoke-${label}-rest.png` });
+  await page.click('.yoke-item:has-text("じゅう")');
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: `${OUT}/yoke-${label}-exchange.png` });
+  await page.click('button:has-text("こうかんする！")');
+  after = await state(page);
+  check(after.stars === 0 && after.item === 'gun' && after.bag.gun === 3, `交換がちがう ${JSON.stringify(after)}`);
   await page.click('button:has-text("すすむ")');
   await mode(page, 'run');
+  await setup(page, `s.nextRowIn = 9999; s.obstacles.push({ kind: 'rock', x: s.player.x, y: 150, variant: 0.2 })`);
+  await page.click('button[aria-label="じゅうを つかう"]');
+  await page.waitForFunction(() => window.__yokeDebug.bag.gun === 2 && window.__yokeDebug.obstacles.length === 0);
+  console.log(label, '交換・じゅう OK');
 
   // 次の休憩を踏まずに通りすぎてからぶつかる → 最後に踏んだ休憩（ステージ 1）へ
   await setup(page, `s.nextRowIn = 9999; s.time = 30;
@@ -91,7 +98,7 @@ async function run(label, viewport) {
   await page.click('button:has-text("もういちど")');
   await mode(page, 'run');
   after = await state(page);
-  check(after.stage === 1 && after.stars === 11, `戻り先がちがう ${JSON.stringify(after)}`);
+  check(after.stage === 1 && after.stars === 1, `戻り先がちがう ${JSON.stringify(after)}`);
   console.log(label, '休憩・ぶつかって戻る OK');
 
   // 開き直して つづきから
@@ -99,14 +106,17 @@ async function run(label, viewport) {
   await page.click('button:has-text("つづきから")');
   await page.waitForFunction(() => window.__yokeDebug);
   after = await state(page);
-  check(after.stage === 1 && after.stars === 11, `つづきからがちがう ${JSON.stringify(after)}`);
+  check(after.stage === 1 && after.stars === 1 && after.bag.gun === 2, `つづきからがちがう ${JSON.stringify(after)}`);
 
   // 各世界の絵（ぶつからないようにして、実際に流れてくるのを撮る）
   for (let stage = 0; stage < 5; stage++) {
     await setup(page, `s.stage = ${stage}; s.fromStage = null; s.time = 3; s.nextRowIn = 0; s.nextUfoAt = 5; s.graceLeft = 0; s.obstacles = []; s.rows = [];
-      s.pad = null; s.stars = 30; s.item = ['shoes', 'hammer', 'wings', 'wings', 'hammer'][${stage}]; s.uses = 1; s.flyLeft = ${stage === 3 ? 60 : 0}; s.graceLeft = ${stage === 3 ? 0 : 60};`);
+      s.pad = null; s.stars = 30; s.bag = { gun: 3, shoes: 1, shield: 1, ghost: 1 };
+      s.item = ['shoes', 'gun', 'ghost', 'shield', 'shield'][${stage}]; s.ghostLeft = ${stage === 2 ? 20 : 0}; s.graceLeft = ${stage === 2 ? 0 : 60};`);
     if (stage === 4) await page.waitForFunction(() => window.__yokeDebug.ufo && window.__yokeDebug.ufo.age > 1.7, null, { timeout: 20000 });
     else await page.waitForTimeout(5000);
+    if (stage === 1) await setup(page, 's.shot = { x: s.player.x, y: 500 }');
+    if (stage === 3) await setup(page, `s.guardLeft = 5; s.flung.push({ kind: 'cloud', x: s.player.x + 90, y: s.player.y - 130, vx: 500, age: 0.2 })`);
     await page.screenshot({ path: `${OUT}/yoke-${label}-world${stage}.png` });
   }
   await setup(page, `s.obstacles = []; s.pad = { x: 120, y: 300, nextStage: 5, passed: false, used: false };`);

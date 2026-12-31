@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTapGuard } from '../../../hooks/useTapGuard';
-import { itemInfo, worldOf } from '../logic/config';
-import { closeGift, createGame, flap, leaveRest, retry, selectItem, step, toProgress } from '../logic/engine';
+import { ITEMS, itemInfo, worldOf } from '../logic/config';
+import { activate, createGame, leaveRest, retry, step, toProgress } from '../logic/engine';
+import { canExchange, Wallet } from '../logic/items';
 import { Burst, BURST_SECONDS, layout, render, View } from '../render/render';
-import { GameMode, GameState, ItemId, YokeProgress } from '../types';
+import { Bag, GameMode, GameState, ItemId, YokeProgress } from '../types';
 import { ItemPicker } from './ItemPicker';
 
 interface Props {
@@ -21,13 +22,22 @@ interface Hud {
   stage: number;
   saveStage: number;
   item: ItemId | null;
-  uses: number;
-  flying: boolean;
-  gift: ItemId | null;
+  bag: Bag;
+  busy: boolean;     // 弾が飛んでいる・たてを構えている / 休ませている
+  guarding: boolean;
+  ghost: number;     // とうめいの残り（秒）
 }
 
 const hudOf = (s: GameState): Hud => ({
-  mode: s.mode, stars: s.stars, stage: s.stage, saveStage: s.saveStage, item: s.item, uses: s.uses, flying: s.flyLeft > 0, gift: s.gift,
+  mode: s.mode,
+  stars: s.stars,
+  stage: s.stage,
+  saveStage: s.saveStage,
+  item: s.item,
+  bag: s.bag,
+  busy: s.shot !== null || s.guardLeft > 0 || s.guardWait > 0,
+  guarding: s.guardLeft > 0,
+  ghost: Math.ceil(s.ghostLeft),
 });
 const sameHud = (a: Hud, b: Hud) => (Object.keys(a) as (keyof Hud)[]).every(k => a[k] === b[k]);
 
@@ -102,8 +112,8 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
         }
         bursts = bursts.map(b => ({ ...b, age: b.age + dt })).filter(b => b.age < BURST_SECONDS);
         const events = step(s, dt, Math.random);
-        if (events.includes('hit') || events.includes('break')) bursts.push({ ...s.player, age: 0 });
-        if (events.includes('star') || events.includes('rest')) onSave(toProgress(s));
+        if (events.some(e => e === 'hit' || e === 'break' || e === 'guard')) bursts.push({ ...s.impact, age: 0 });
+        if (events.some(e => e === 'star' || e === 'rest' || e === 'break')) onSave(toProgress(s));
         refresh();
       }
       if (viewRef.current) render(ctx, viewRef.current, dpr, s, avatar, time, bursts);
@@ -167,9 +177,13 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
     action(game);
     refresh();
   };
-  const handleSelect = (item: ItemId) => {
-    selectItem(game, item);
+  const handleWallet = (wallet: Wallet) => {
+    Object.assign(game, wallet);
     onSave(toProgress(game));
+    refresh();
+  };
+  const handleActivate = () => {
+    if (activate(game) && game.ghostLeft > 0) onSave(toProgress(game));
     refresh();
   };
 
@@ -177,6 +191,8 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
   const ready = useTapGuard(undefined, overlayKey);
   const world = worldOf(hud.stage);
   const saved = worldOf(hud.saveStage);
+  // ちょうど交換できる数になったら知らせる
+  const reached = ITEMS.find(i => i.stars === hud.stars && canExchange(hud, i.id));
 
   return (
     <div className="yoke-screen">
@@ -192,22 +208,23 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
       <div className="yoke-hud">
         <span className="yoke-chip" aria-label={`ほし ${hud.stars}こ`}>⭐ {hud.stars}</span>
         <span className="yoke-chip" key={hud.stage}>{world.emoji} {world.name}</span>
+        {hud.ghost > 0 && <span className="yoke-chip" aria-label="とうめい">👻 {hud.ghost}</span>}
         <button className="yoke-chip" {...tap(hud.mode === 'run' && !paused, () => setPaused(true))} aria-label="いちじていし">⏸</button>
       </div>
-      {hud.mode === 'run' && <div className="yoke-banner" key={hud.stage}>つぎは {world.name}！</div>}
+      {hud.mode === 'run' && <div className="yoke-banner" key={hud.stage}>つぎは {world.name}！{reached && <small>{reached.emoji} きゅうけいで こうかん できるよ</small>}</div>}
 
-      {hud.item === 'wings' && (
+      {hud.item === 'shoes' && <div className="yoke-power" aria-label="はやいくつ">👟<small>はやい</small></div>}
+      {hud.item && hud.item !== 'shoes' && (
         <button
-          className={`yoke-power${hud.flying ? ' is-on' : ''}`}
-          disabled={hud.uses === 0 || hud.mode !== 'run' || paused}
-          onPointerDown={act(flap)}
-          aria-label="とぶ"
+          className={`yoke-power${hud.guarding ? ' is-on' : ''}`}
+          disabled={hud.busy || hud.ghost > 0 || hud.mode !== 'run' || paused}
+          onPointerDown={handleActivate}
+          aria-label={`${itemInfo(hud.item).name}を つかう`}
         >
-          🪶<small>{hud.flying ? 'とんでる！' : hud.uses > 0 ? 'とぶ' : 'おやすみ'}</small>
+          {itemInfo(hud.item).emoji}
+          <small>{hud.item === 'gun' ? `あと ${hud.bag.gun}` : hud.item === 'shield' ? 'ガード' : 'とうめい'}</small>
         </button>
       )}
-      {hud.item === 'hammer' && <div className="yoke-power" aria-label={`ハンマー のこり ${hud.uses}かい`}>🔨<small>あと {hud.uses}</small></div>}
-      {hud.item === 'shoes' && <div className="yoke-power" aria-label="はやいくつ">👟<small>はやい</small></div>}
 
       {paused && (
         <div className="yoke-overlay" role="dialog" aria-label="いちじていし">
@@ -224,20 +241,9 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
           <div className="yoke-card">
             <h2>⛺ きゅうけい</h2>
             <p>ここまで セーブしたよ！ つぎは {world.emoji} {world.name}</p>
-            <ItemPicker stars={hud.stars} selected={hud.item} disabled={!ready} onSelect={handleSelect} />
+            <ItemPicker wallet={hud} disabled={!ready} onChange={handleWallet} />
             <button className="yoke-main" {...tap(ready, act(leaveRest))}>▶ すすむ</button>
             <button className="yoke-sub" {...tap(ready, onBack)}>おわる</button>
-          </div>
-        </div>
-      )}
-      {!paused && hud.mode === 'gift' && hud.gift && (
-        <div className="yoke-overlay" role="dialog" aria-label="アイテムをもらった">
-          <div className="yoke-card">
-            <h2>🎉 おめでとう！</h2>
-            <p>ほしを {hud.stars}こ あつめたよ</p>
-            <div className="yoke-gift">{itemInfo(hud.gift).emoji}</div>
-            <p><strong>{itemInfo(hud.gift).name}</strong><br />{itemInfo(hud.gift).description}</p>
-            <button className="yoke-main" {...tap(ready, act(closeGift))}>やったー！</button>
           </div>
         </div>
       )}

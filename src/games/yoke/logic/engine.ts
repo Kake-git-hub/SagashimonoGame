@@ -6,19 +6,18 @@
  * - 次のすき間は、前の列をぬけてから くつなしで間に合う範囲で選ぶ
  * - ビームは、撃つまでに通るすき間の範囲の外にだけ撃つ
  */
-import { GameEvent, GameState, ItemId, Obstacle, YokeProgress } from '../types';
+import { GameEvent, GameState, Obstacle, YokeProgress } from '../types';
 import {
-  BEAM_HALF_W, BEAM_MARGIN, FIELD_W, FLY_SECONDS, GRACE_SECONDS, HIT_SCALE, ITEMS, itemInfo, lapOf, MAX_DT, MAX_OBSTACLE_H,
-  ownedItems, PAD_H, PAD_W, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, QUIET_SECONDS,
-  ROW_JITTER, SHOES_SPEED, SIZES, SPAWN_Y, STAGE_SECONDS, Tuning, tuningFor, UFO_BEAM, UFO_ENTER, UFO_LEAVE,
-  UFO_WARN, worldOf, WORLDS,
+  BEAM_HALF_W, BEAM_MARGIN, FIELD_W, GHOST_SECONDS, GRACE_SECONDS, GUARD_R, GUARD_SECONDS, GUARD_WAIT_SECONDS, HIT_SCALE,
+  lapOf, MAX_DT, MAX_OBSTACLE_H, PAD_H, PAD_W, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, QUIET_SECONDS,
+  ROW_JITTER, SHOES_SPEED, SHOT_R, SHOT_SPEED, SIZES, SPAWN_Y, STAGE_SECONDS, Tuning, tuningFor, UFO_BEAM, UFO_ENTER,
+  UFO_LEAVE, UFO_WARN, UFO_Y, worldOf, WORLDS,
 } from './config';
+import { spend } from './items';
 
 type Rng = () => number;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-
-const usesOf = (item: ItemId | null) => (item ? itemInfo(item).uses : 0);
 
 // 列が流れきってから休憩ゾーンが来るまでの間
 const BEFORE_PAD_SECONDS = 1.6;
@@ -56,36 +55,41 @@ export function createGame({ progress, age }: { progress: YokeProgress; age: num
     stars: progress.stars,
     saveStage: progress.saveStage,
     item: progress.item,
-    uses: usesOf(progress.item),
-    flyLeft: 0,
+    bag: progress.bag,
+    shot: null,
+    guardLeft: 0,
+    guardWait: 0,
+    ghostLeft: 0,
+    flung: [],
+    impact: { ...PLAYER_START },
     graceLeft: 0,
-    gift: null,
-    restAfterGift: false,
   };
   enterStage(s, progress.saveStage);
   return s;
 }
 
-export const toProgress = (s: GameState): YokeProgress => ({ stars: s.stars, saveStage: s.saveStage, item: s.item });
+export const toProgress = (s: GameState): YokeProgress => ({ stars: s.stars, saveStage: s.saveStage, item: s.item, bag: s.bag });
 
-export function selectItem(s: GameState, item: ItemId): void {
-  if (!ownedItems(s.stars).includes(item)) return;
-  s.item = item;
-  s.uses = usesOf(item);
-}
-
-export function flap(s: GameState): boolean {
-  if (s.mode !== 'run' || s.item !== 'wings' || s.uses <= 0) return false;
-  s.uses--;
-  s.flyLeft = FLY_SECONDS;
-  return true;
-}
-
-export function closeGift(s: GameState): void {
-  if (s.mode !== 'gift') return;
-  s.mode = s.restAfterGift ? 'rest' : 'run';
-  s.gift = null;
-  s.restAfterGift = false;
+// 持っているアイテムのボタンを押した。使えたら true
+export function activate(s: GameState): boolean {
+  if (s.mode !== 'run') return false;
+  switch (s.item) {
+    case 'gun': // 減るのは当たったとき（3 回こわせる）。弾は 1 発ずつ
+      if (s.shot) return false;
+      s.shot = { x: s.player.x, y: s.player.y - 40 };
+      return true;
+    case 'shield':
+      if (s.guardLeft > 0 || s.guardWait > 0) return false;
+      s.guardLeft = GUARD_SECONDS;
+      return true;
+    case 'ghost':
+      if (s.ghostLeft > 0) return false;
+      s.ghostLeft = GHOST_SECONDS;
+      Object.assign(s, spend(s, 'ghost'));
+      return true;
+    default:
+      return false;
+  }
 }
 
 export function leaveRest(s: GameState): void {
@@ -106,8 +110,11 @@ export function retry(s: GameState): void {
   s.player = { ...PLAYER_START };
   s.target = { ...PLAYER_START };
   s.lastGapX = FIELD_W / 2;
-  s.uses = usesOf(s.item);
-  s.flyLeft = 0;
+  s.shot = null;
+  s.guardLeft = 0;
+  s.guardWait = 0;
+  s.ghostLeft = 0;
+  s.flung = [];
   s.graceLeft = 0;
   enterStage(s, s.saveStage);
 }
@@ -184,11 +191,11 @@ export function beamOn(s: GameState): boolean {
   return t >= 0 && t < UFO_BEAM;
 }
 
-function touches(s: GameState, o: Obstacle): boolean {
+function touches(o: Obstacle, x: number, y: number, r: number): boolean {
   const { w, h } = SIZES[o.kind];
-  const dx = Math.max(0, Math.abs(o.x - s.player.x) - (w / 2) * HIT_SCALE);
-  const dy = Math.max(0, Math.abs(o.y - s.player.y) - (h / 2) * HIT_SCALE);
-  return dx * dx + dy * dy < PLAYER_HIT_R * PLAYER_HIT_R;
+  const dx = Math.max(0, Math.abs(o.x - x) - (w / 2) * HIT_SCALE);
+  const dy = Math.max(0, Math.abs(o.y - y) - (h / 2) * HIT_SCALE);
+  return dx * dx + dy * dy < r * r;
 }
 
 // ステージを通りぬけた: 星をもらい、背景が次へ変わりはじめる
@@ -199,12 +206,6 @@ function passStage(s: GameState, events: GameEvent[]): void {
   enterStage(s, s.pad!.nextStage);
   s.stars++;
   events.push('star');
-  const item = ITEMS.find(i => i.stars === s.stars);
-  if (!item) return;
-  s.gift = item.id;
-  s.mode = 'gift';
-  selectItem(s, item.id);
-  events.push('gift');
 }
 
 function checkPad(s: GameState, events: GameEvent[]): void {
@@ -220,29 +221,77 @@ function checkPad(s: GameState, events: GameEvent[]): void {
     s.ufo = null;
     s.lastGapX = s.player.x;
     s.saveStage = pad.nextStage;
-    s.uses = usesOf(s.item);
-    s.flyLeft = 0;
+    s.shot = null;
+    s.guardLeft = 0;
+    s.guardWait = 0;
     s.target = { ...s.player };
-    if (s.mode === 'gift') s.restAfterGift = true;
-    else s.mode = 'rest';
+    s.mode = 'rest';
     events.push('rest');
   }
 }
 
-function checkHit(s: GameState, events: GameEvent[]): void {
-  if (s.flyLeft > 0 || s.graceLeft > 0) return;
-  const index = s.obstacles.findIndex(o => touches(s, o));
-  const beam = beamOn(s) && Math.abs(s.ufo!.x - s.player.x) < BEAM_HALF_W + PLAYER_HIT_R;
-  if (index < 0 && !beam) return;
-  if (s.item === 'hammer' && s.uses > 0) {
-    s.uses--;
-    s.graceLeft = GRACE_SECONDS;
+function moveShot(s: GameState, dt: number, events: GameEvent[]): void {
+  if (!s.shot) return;
+  const { x } = s.shot;
+  const y = (s.shot.y -= SHOT_SPEED * dt);
+  const index = s.obstacles.findIndex(o => o.y > 0 && touches(o, x, y, SHOT_R));
+  const ufo = s.ufo !== null && s.ufo.age > UFO_ENTER && Math.abs(s.ufo.x - x) < 52 && y < UFO_Y + 25;
+  if (index >= 0 || ufo) {
     if (index >= 0) s.obstacles.splice(index, 1);
+    else s.ufo = null;
+    s.impact = { x, y };
+    s.shot = null;
+    Object.assign(s, spend(s, 'gun'));
     events.push('break');
+  } else if (y < 0) {
+    s.shot = null;
+  }
+}
+
+function checkHit(s: GameState, events: GameEvent[]): void {
+  if (s.ghostLeft > 0) return;
+  const { x, y } = s.player;
+  const beam = beamOn(s) && Math.abs(s.ufo!.x - x) < BEAM_HALF_W + PLAYER_HIT_R;
+  if (s.guardLeft > 0) {
+    const blocked = s.obstacles.filter(o => touches(o, x, y, GUARD_R));
+    if (blocked.length > 0) {
+      s.obstacles = s.obstacles.filter(o => !blocked.includes(o));
+      for (const o of blocked) s.flung.push({ kind: o.kind, x: o.x, y: o.y, vx: o.x < x ? -500 : 500, age: 0 });
+    }
+    // ビームは、たてを下ろしても残りの間は当たらない
+    const beamBlocked = beam && s.graceLeft === 0;
+    if (beamBlocked) s.graceLeft = UFO_BEAM;
+    if (blocked.length > 0 || beamBlocked) {
+      s.impact = { x, y: y - 40 };
+      events.push('guard');
+    }
     return;
   }
+  if (s.graceLeft > 0) return;
+  if (!beam && !s.obstacles.some(o => touches(o, x, y, PLAYER_HIT_R))) return;
   s.mode = 'hit';
+  s.impact = { x, y };
   events.push('hit');
+}
+
+// 弾・たて・とうめいの時間を進める
+function moveTimers(s: GameState, dt: number): void {
+  s.graceLeft = Math.max(0, s.graceLeft - dt);
+  s.guardWait = Math.max(0, s.guardWait - dt);
+  if (s.guardLeft > 0) {
+    s.guardLeft = Math.max(0, s.guardLeft - dt);
+    if (s.guardLeft === 0) s.guardWait = GUARD_WAIT_SECONDS;
+  }
+  if (s.ghostLeft > 0) {
+    s.ghostLeft = Math.max(0, s.ghostLeft - dt);
+    if (s.ghostLeft === 0) s.graceLeft = GRACE_SECONDS;
+  }
+  for (const f of s.flung) {
+    f.age += dt;
+    f.x += f.vx * dt;
+    f.y -= 700 * dt;
+  }
+  s.flung = s.flung.filter(f => f.age < 1.5);
 }
 
 function movePlayer(s: GameState, dt: number): void {
@@ -267,11 +316,7 @@ export function step(s: GameState, elapsed: number, rng: Rng): GameEvent[] {
 
   s.time += dt;
   s.dist += move;
-  s.graceLeft = Math.max(0, s.graceLeft - dt);
-  if (s.flyLeft > 0) {
-    s.flyLeft = Math.max(0, s.flyLeft - dt);
-    if (s.flyLeft === 0) s.graceLeft = GRACE_SECONDS;
-  }
+  moveTimers(s, dt);
   movePlayer(s, dt);
 
   for (const o of s.obstacles) o.y += move;
@@ -294,6 +339,7 @@ export function step(s: GameState, elapsed: number, rng: Rng): GameEvent[] {
     s.pad = { x, y: SPAWN_Y, nextStage: s.stage + 1, passed: false, used: false };
   }
   moveUfo(s, tuning, dt, rng);
+  moveShot(s, dt, events);
 
   checkPad(s, events);
   if (s.mode === 'run') checkHit(s, events);

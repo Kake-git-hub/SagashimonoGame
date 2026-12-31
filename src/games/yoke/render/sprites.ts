@@ -1,5 +1,5 @@
 import { PAD_H, PAD_W } from '../logic/config';
-import { ObstacleKind, WorldId } from '../types';
+import { ItemId, ObstacleKind, WorldId } from '../types';
 import { ellipse } from './background';
 
 type Ctx = CanvasRenderingContext2D;
@@ -176,31 +176,22 @@ export function drawPad(ctx: Ctx, used: boolean, time: number): void {
 export interface PlayerLook {
   avatar: string;
   world: WorldId;
-  item: 'shoes' | 'wings' | 'hammer' | null;
-  flying: boolean;
+  item: ItemId | null;
+  guarding: boolean;
+  ghost: boolean;
   blinking: boolean;
 }
 
 export function drawPlayer(ctx: Ctx, look: PlayerLook, time: number): void {
-  const lift = look.flying ? 34 + Math.sin(time * 6) * 4 : 0;
-  ellipse(ctx, 0, 40, look.flying ? 18 : 25, look.flying ? 5 : 8, 'rgba(0,0,0,0.28)');
+  ellipse(ctx, 0, 40, 25, 8, 'rgba(0,0,0,0.28)');
   if (look.blinking && Math.sin(time * 26) > 0.2) return;
   ctx.save();
-  ctx.translate(0, -lift);
-  if (look.item === 'wings') {
-    const flap = Math.sin(time * (look.flying ? 18 : 4)) * 0.3;
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.scale(side, 1);
-      ctx.translate(12, 10);
-      ctx.rotate(-0.5 + flap);
-      ellipse(ctx, 22, 0, 25, 11, '#fff');
-      ellipse(ctx, 18, 7, 18, 8, '#dbeeff');
-      ctx.restore();
-    }
+  if (look.ghost) {
+    ellipse(ctx, 0, 8, 46, 50, 'rgba(255,255,255,0.3)');
+    ctx.globalAlpha = 0.45;
   }
   // あし（交互に動く）と からだ
-  const run = look.flying ? 0 : Math.sin(time * 14) * 6;
+  const run = Math.sin(time * 14) * 6;
   const shoe = look.item === 'shoes' ? '#ff1744' : '#5d4037';
   ellipse(ctx, -9, 36 + run * 0.6, 8, 6, shoe);
   ellipse(ctx, 9, 36 - run * 0.6, 8, 6, shoe);
@@ -219,13 +210,28 @@ export function drawPlayer(ctx: Ctx, look: PlayerLook, time: number): void {
     ctx.lineWidth = 3;
     ctx.stroke();
   }
-  if (look.item === 'hammer') {
-    ctx.save();
-    ctx.translate(23, 14);
-    ctx.rotate(0.4 + Math.sin(time * 8) * 0.12);
-    roundRect(ctx, -3, -22, 6, 30, 3, '#8d6e63');
-    roundRect(ctx, -13, -32, 26, 15, 4, '#78909c');
-    ctx.restore();
+  if (look.item === 'gun') {
+    // おもちゃの光線銃
+    roundRect(ctx, 16, -8, 11, 32, 4, '#ff7043');
+    roundRect(ctx, 18, -18, 7, 12, 3, '#00e5ff');
+    ellipse(ctx, 21.5, 4, 8, 4, '#ffd54f');
+  }
+  if (look.item === 'shield') {
+    const s = look.guarding ? 1.5 : 0.7;
+    ctx.translate(look.guarding ? 0 : 24, look.guarding ? -38 : 18);
+    ctx.scale(s, s);
+    if (look.guarding) ellipse(ctx, 0, 0, 40, 26, 'rgba(255,241,118,0.6)');
+    for (const [color, k] of [['#fff', 1], ['#1e88e5', 0.82]] as const) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -22 * k);
+      ctx.quadraticCurveTo(14 * k, -14 * k, 22 * k, -16 * k);
+      ctx.quadraticCurveTo(24 * k, 12 * k, 0, 24 * k);
+      ctx.quadraticCurveTo(-24 * k, 12 * k, -22 * k, -16 * k);
+      ctx.quadraticCurveTo(-14 * k, -14 * k, 0, -22 * k);
+      ctx.fill();
+    }
+    ellipse(ctx, 0, 0, 7, 7, '#ffeb3b');
   }
   ctx.restore();
 }

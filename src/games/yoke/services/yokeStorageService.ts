@@ -1,5 +1,6 @@
 import { profileStorageKey } from '../../../services/profileService';
-import { ownedItems } from '../logic/config';
+import { ITEMS } from '../logic/config';
+import { EMPTY_BAG } from '../logic/items';
 import { YokeProgress } from '../types';
 
 // 既存ユーザーのデータを壊さないため、キー名は変えない（プロフィールごとの接尾辞は profileService が付ける）
@@ -14,11 +15,13 @@ export function getYokeProgress(): YokeProgress {
   } catch {
     // 壊れていたら初期値
   }
-  const stars = toCount(data?.stars);
+  const bag = { ...EMPTY_BAG };
+  for (const { id, uses } of ITEMS) bag[id] = Math.min(uses, toCount(data?.bag?.[id]));
   return {
-    stars,
+    stars: toCount(data?.stars),
     saveStage: toCount(data?.saveStage),
-    item: ownedItems(stars).find(id => id === data?.item) ?? null,
+    item: ITEMS.find(i => i.id === data?.item && bag[i.id] > 0)?.id ?? null,
+    bag,
   };
 }
 

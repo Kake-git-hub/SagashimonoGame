@@ -1,12 +1,25 @@
 export type WorldId = 'yama' | 'douro' | 'sabaku' | 'sora' | 'uchu';
 export type ObstacleKind = 'rock' | 'car' | 'cactus' | 'cloud' | 'meteor';
-export type ItemId = 'shoes' | 'wings' | 'hammer';
+export type ItemId = 'gun' | 'shoes' | 'shield' | 'ghost';
 
-// 端末に残すもの（星は累計で、減らない）
+// 持っているアイテムの残り（くつ・たては 1 ならずっと使える）
+export type Bag = Record<ItemId, number>;
+
+// 端末に残すもの（星は、アイテムと交換すると 0 になる）
 export interface YokeProgress {
   stars: number;
   saveStage: number;     // 次に始めるステージ（0 = 最初から）
   item: ItemId | null;   // 持って行くアイテム
+  bag: Bag;
+}
+
+// たてで弾かれて飛んでいくもの（見た目だけ）
+export interface Flung {
+  kind: ObstacleKind;
+  x: number;
+  y: number;
+  vx: number;
+  age: number;
 }
 
 export interface Obstacle {
@@ -35,8 +48,8 @@ export interface RestPad {
   used: boolean;     // もう踏んだ
 }
 
-export type GameMode = 'run' | 'gift' | 'rest' | 'hit';
-export type GameEvent = 'star' | 'gift' | 'rest' | 'hit' | 'break';
+export type GameMode = 'run' | 'rest' | 'hit';
+export type GameEvent = 'star' | 'rest' | 'hit' | 'break' | 'guard';
 
 export interface GameState {
   mode: GameMode;
@@ -58,9 +71,12 @@ export interface GameState {
   stars: number;
   saveStage: number;
   item: ItemId | null;
-  uses: number;             // はね・ハンマーの残り回数
-  flyLeft: number;
+  bag: Bag;
+  shot: { x: number; y: number } | null; // じゅうの弾（1 発ずつ）
+  guardLeft: number;        // たてを構えている残り秒数
+  guardWait: number;        // 次に構えられるまでの秒数
+  ghostLeft: number;        // とうめいの残り秒数
+  flung: Flung[];
+  impact: { x: number; y: number }; // こわした・弾いた・ぶつかった所
   graceLeft: number;        // ぶつからない残り秒数
-  gift: ItemId | null;      // お祝い中のアイテム
-  restAfterGift: boolean;
 }

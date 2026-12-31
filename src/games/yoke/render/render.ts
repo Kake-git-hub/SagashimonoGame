@@ -1,5 +1,5 @@
 import {
-  BEAM_HALF_W, FIELD_H, FIELD_W, UFO_BEAM, UFO_ENTER, UFO_WARN, UFO_Y, worldOf,
+  BEAM_HALF_W, FIELD_H, FIELD_W, GHOST_WARN_SECONDS, UFO_BEAM, UFO_ENTER, UFO_WARN, UFO_Y, worldOf,
 } from '../logic/config';
 import { GameState } from '../types';
 import { Bounds, drawBackground, ellipse } from './background';
@@ -97,13 +97,14 @@ export function render(
       avatar,
       world,
       item: s.item,
-      flying: s.flyLeft > 0,
-      blinking: s.graceLeft > 0 || (s.flyLeft > 0 && s.flyLeft < 1),
+      guarding: s.guardLeft > 0,
+      ghost: s.ghostLeft > 0,
+      blinking: (s.graceLeft > 0 && s.guardLeft === 0) || (s.ghostLeft > 0 && s.ghostLeft < GHOST_WARN_SECONDS),
     }, time);
     ctx.restore();
   };
 
-  if (s.flyLeft === 0) player();
+  player();
   for (const o of s.obstacles) {
     if (o.y < b.y0 - 90 || o.y > b.y1 + 90) continue;
     if (o.kind === 'rock') ellipse(ctx, o.x, o.y + 32, 28, 8, 'rgba(0,0,0,0.2)');
@@ -112,8 +113,18 @@ export function render(
     drawObstacle(ctx, o.kind, o.variant, time);
     ctx.restore();
   }
-  // 飛んでいるときは、ものの上を通る
-  if (s.flyLeft > 0) player();
+  // たてで弾かれて、くるくる飛んでいく
+  for (const f of s.flung) {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.age * 12);
+    drawObstacle(ctx, f.kind, 0.5, time);
+    ctx.restore();
+  }
+  if (s.shot) {
+    ellipse(ctx, s.shot.x, s.shot.y + 14, 7, 24, 'rgba(0,229,255,0.5)');
+    ellipse(ctx, s.shot.x, s.shot.y, 10, 14, '#e0ffff');
+  }
   drawUfoAndBeam(ctx, s, b, time);
   for (const burst of bursts) drawBurst(ctx, burst);
 }

@@ -10,7 +10,7 @@
 |---|---|---|
 | さがしものゲーム | `src/games/sagashimono/` + `src/components/` + `src/services/` | 「ミッケ」風のもの探し。パズルエディタと GitHub へのアップロード機能あり。「✨ えを つくる」（`src/games/sagashimono/hunt/`）は、チケット 1 枚で AI が絵とお題 10 個を作る。サーバーは、きせかえゲーム（`Kake-git-hub/DressUpGame`）と同じ Firebase で、チケットも共通。詳細は `docs/さがしものをつくる計画.md` |
 | ネジはずし | `src/games/neji/` | 3D 図形のネジをタップで外し、色ごとのボックスに集めるパズル。詳細は `docs/ネジはずし開発ガイド.md` |
-| よけよけロード | `src/games/yoke/` | 上から流れてくるものをよける、終わりのない縦スクロール。⛺ きゅうけいを踏むとセーブ、ぶつかると最後に踏んだ休憩へ戻る。星 10 個ごとにアイテム。設計は `docs/superpowers/specs/2026-12-31-yoke-scroll-game-design.md` |
+| よけよけロード | `src/games/yoke/` | 上から流れてくるものをよける、終わりのない縦スクロール。⛺ きゅうけいを踏むとセーブ、ぶつかると最後に踏んだ休憩へ戻る。星 10〜40 個をアイテムと交換（星は 0 に戻る。`logic/items.ts`）。設計は `docs/superpowers/specs/2026-12-31-yoke-scroll-game-design.md` |
 | マジックメイクミラー | `src/games/makeup/` + `public/makeup/` | インカメラの顔を指でなぞっておけしょうを塗り（ためす。顔認識（MediaPipe、478 点）の顔メッシュに貼るので、塗った所が顔に付いてくる）、塗る場所と向きを矢印で案内し（おしえて）、顔型から提案する（ていあん）。本来は単体アプリにしたいものの試作。詳細は `docs/お化粧アプリ開発ガイド.md` |
 
 共通部分: `src/App.tsx`（プロフィール選択/ホーム/おうちのひと設定/各ゲームの薄いルーター）、`src/screens/HomeScreen.tsx`、`src/services/pwaUpdateService.ts`（PWA 自動更新）、`src/sw.ts`（Service Worker）。
