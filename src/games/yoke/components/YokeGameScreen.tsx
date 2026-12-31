@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTapGuard } from '../../../hooks/useTapGuard';
 import { useDragSteer } from '../hooks/useDragSteer';
-import { ITEMS, itemInfo, worldOf } from '../logic/config';
+import { ITEMS, itemInfo, levelOf, worldOf } from '../logic/config';
 import { activate, createGame, leaveRest, retry, step, toProgress } from '../logic/engine';
 import { canExchange, Wallet } from '../logic/items';
 import { Direction, steerByKeys } from '../logic/steer';
@@ -170,11 +170,11 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
       />
       <div className="yoke-hud">
         <span className="yoke-chip" aria-label={`ほし ${hud.stars}こ`}>⭐ {hud.stars}</span>
-        <span className="yoke-chip" key={hud.stage}>{world.emoji} {world.name}</span>
+        <span className="yoke-chip" key={hud.stage}>レベル{levelOf(hud.stage)} {world.emoji} {world.name}</span>
         {hud.ghost > 0 && <span className="yoke-chip" aria-label="とうめい">👻 {hud.ghost}</span>}
         <button className="yoke-chip" {...tap(hud.mode === 'run' && !paused, () => setPaused(true))} aria-label="いちじていし">⏸</button>
       </div>
-      {hud.mode === 'run' && <div className="yoke-banner" key={hud.stage}>つぎは {world.name}！{reached && <small>{reached.emoji} きゅうけいで こうかん できるよ</small>}</div>}
+      {hud.mode === 'run' && <div className="yoke-banner" key={hud.stage}>レベル{levelOf(hud.stage)} {world.name}！{reached && <small>{reached.emoji} きゅうけいで こうかん できるよ</small>}</div>}
 
       {hud.item === 'shoes' && <div className="yoke-power" aria-label="はやいくつ">👟<small>はやい</small></div>}
       {hud.item && hud.item !== 'shoes' && (
@@ -204,7 +204,7 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
         <div className="yoke-overlay" role="dialog" aria-label="きゅうけい">
           <div className="yoke-card">
             <h2>⛺ きゅうけい</h2>
-            <p>ここまで セーブしたよ！ つぎは {world.emoji} {world.name}</p>
+            <p>ここまで セーブしたよ！ つぎは レベル{levelOf(hud.stage)} {world.emoji} {world.name}</p>
             <ItemPicker wallet={hud} disabled={!ready} onChange={handleWallet} />
             <button className="yoke-main" {...tap(ready, act(leaveRest))}>▶ すすむ</button>
             <button className="yoke-sub" {...tap(ready, onBack)}>おわる</button>

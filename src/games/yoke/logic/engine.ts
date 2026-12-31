@@ -175,8 +175,9 @@ function moveUfo(s: GameState, tuning: Tuning, dt: number, rng: Rng): void {
     if (s.ufo.age > UFO_ENTER + UFO_WARN + UFO_BEAM + UFO_LEAVE) s.ufo = null;
     return;
   }
-  // 最後の列をぬけて休憩ゾーンへ向かうころには、撃ち終わっているように
-  if (!worldOf(s.stage).ufo || s.time < s.nextUfoAt || s.time > padTime(tuning.speed) - BEFORE_PAD_SECONDS) return;
+  // 休憩ゾーンが出てくるまでに撃ち終わる（速いレベルでは、すぐに休憩ゾーンへ向かって横切るため）
+  const lastChance = padTime(tuning.speed) - (UFO_ENTER + UFO_WARN + UFO_BEAM);
+  if (!worldOf(s.stage).ufo || s.time < s.nextUfoAt || s.time > lastChance) return;
   const x = pickUfoX(s, tuning);
   if (x === null) {
     s.nextUfoAt = s.time + 0.3;

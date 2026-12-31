@@ -84,7 +84,7 @@ async function run(label, viewport) {
   await page.waitForFunction(() => window.__yokeRace.winner === null && window.__yokeRace.clock === 0);
   await page.click('button[aria-label="いちじていし"]');
   await page.click('button:has-text("おわる")');
-  await page.waitForSelector('button:has-text("つづきから（☁️ そら）")');
+  await page.waitForSelector('button:has-text("つづきから（レベル4 ☁️ そら）")');
   check((await page.evaluate(() => localStorage.getItem('yoke_progress'))) === SAVED, '1 人用の保存が変わった');
   console.log(label, 'ゴール・再戦・保存 OK');
   await browser.close();

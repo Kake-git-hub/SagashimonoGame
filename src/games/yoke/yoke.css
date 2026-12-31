@@ -176,6 +176,8 @@ button.yoke-power.is-on { background: #81d4fa; }
 
 /* せまい画面では 2 つずつ */
 @media (max-width: 500px) {
+  .yoke-hud { gap: 5px; }
+  .yoke-hud .yoke-chip { padding: 4px 10px; font-size: 1rem; }
   .yoke-items { grid-template-columns: repeat(2, 1fr); }
 }
 

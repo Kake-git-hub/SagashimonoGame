@@ -189,6 +189,24 @@ describe('星とアイテム', () => {
   });
 });
 
+describe('レベル', () => {
+  it('ステージが 1 つ進むごとに速くなり、上限で止まる', () => {
+    for (const [age, max] of [[3, 1.6], [6, 1.8], [9, 2]]) {
+      const speed = (stage: number) => tuningFor(age, stage).speed;
+      for (let stage = 1; stage <= 10; stage++) expect(speed(stage)).toBeGreaterThan(speed(stage - 1) * 1.03);
+      expect(speed(17)).toBeCloseTo(speed(0) * max);
+      expect(speed(500)).toBeCloseTo(speed(0) * max);
+    }
+  });
+  it('次のステージに入ると、実際に速く流れる', () => {
+    const s = game();
+    const moved = () => { const d = s.dist; step(s, DT, seeded(1)); return s.dist - d; };
+    const first = moved();
+    playStage(s, seeded(1), false);
+    expect(moved()).toBeCloseTo(first * 1.06);
+  });
+});
+
 describe('公平さ', () => {
   it('長く止まっていても、1 コマで進むのは少しだけ', () => {
     const s = game();
@@ -223,7 +241,7 @@ describe('公平さ', () => {
   });
   it.each([PLAYER_BOUNDS.minY, 520, PLAYER_START.y, PLAYER_BOUNDS.maxY])('高さ %i でも、くつなしで必ずよけられる。すき間は幅の 2 倍以上（全年齢・4 周）', y => {
     let ufos = 0;
-    for (const age of [3, 6, 9]) for (let stage = 0; stage < 20; stage++) for (let seed = 0; seed < 12; seed++) {
+    for (const age of [3, 6, 9]) for (let stage = 0; stage < 20; stage++) for (let seed = 0; seed < (stage % 5 === 4 ? 40 : 12); seed++) {
       const s = game({ saveStage: stage }, age);
       const rng = seeded(seed * 1000 + stage);
       s.player.y = s.target.y = y;

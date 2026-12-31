@@ -77,11 +77,20 @@ export interface Tuning {
   count: [number, number];      // 1 列の数
 }
 
+// ステージが 1 つ進むごとに レベルが 1 上がり、流れる速さが 6% ずつ（はじめの速さに対して）上がる
+export const levelOf = (stage: number): number => stage + 1;
+const SPEED_UP = 0.06;
+
 export function tuningFor(age: number, stage: number): Tuning {
-  const speedUp = Math.pow(1.1, Math.min(3, lapOf(stage)));
-  if (age <= 4) return { speed: 140 * speedUp, spacing: 310, gap: 210, count: [1, 2] };
-  if (age <= 6) return { speed: 190 * speedUp, spacing: 280, gap: 165, count: [2, 3] };
-  return { speed: 235 * speedUp, spacing: 270, gap: 135, count: [3, 4] };
+  // max: これ以上は速くしない（見てからよけられる限界）
+  const tune = (speed: number, max: number, spacing: number, rest: Pick<Tuning, 'gap' | 'count'>): Tuning => {
+    const k = Math.min(max, 1 + SPEED_UP * stage);
+    // 速い分だけ列の間も少し広げて、次のすき間へ動ける時間を残す
+    return { speed: speed * k, spacing: spacing * (1 + (k - 1) / 2), ...rest };
+  };
+  if (age <= 4) return tune(140, 1.6, 310, { gap: 210, count: [1, 2] });
+  if (age <= 6) return tune(190, 1.8, 280, { gap: 165, count: [2, 3] });
+  return tune(235, 2, 270, { gap: 135, count: [3, 4] });
 }
 
 export interface ItemInfo {

@@ -4,7 +4,7 @@ import { getCurrentProfile, getProfiles } from '../../services/profileService';
 import { ItemPicker } from './components/ItemPicker';
 import { RaceMode } from './components/RaceMode';
 import { YokeGameScreen } from './components/YokeGameScreen';
-import { worldOf } from './logic/config';
+import { levelOf, worldOf } from './logic/config';
 import { getYokeProgress, saveYokeProgress } from './services/yokeStorageService';
 import { YokeProgress } from './types';
 import './yoke.css';
@@ -62,7 +62,7 @@ export default function YokeApp({ onExit }: Props) {
           {progress.saveStage > 0 ? (
             <>
               <button className="yoke-main" disabled={!ready} onClick={() => setPlaying(true)}>
-                ▶ つづきから（{next.emoji} {next.name}）
+                ▶ つづきから（レベル{levelOf(progress.saveStage)} {next.emoji} {next.name}）
               </button>
               <button className="yoke-sub" disabled={!ready} onClick={() => setConfirming(true)}>さいしょから</button>
             </>
