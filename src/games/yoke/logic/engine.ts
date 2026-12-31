@@ -8,8 +8,8 @@
  */
 import { GameEvent, GameState, ItemId, Obstacle, YokeProgress } from '../types';
 import {
-  BEAM_HALF_W, FIELD_W, FLY_SECONDS, GRACE_SECONDS, HIT_SCALE, ITEMS, itemInfo, lapOf, MAX_DT, MAX_OBSTACLE_H,
-  ownedItems, PAD_H, PAD_W, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, PLAYER_W, QUIET_SECONDS,
+  BEAM_HALF_W, BEAM_MARGIN, FIELD_W, FLY_SECONDS, GRACE_SECONDS, HIT_SCALE, ITEMS, itemInfo, lapOf, MAX_DT, MAX_OBSTACLE_H,
+  ownedItems, PAD_H, PAD_W, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, QUIET_SECONDS,
   ROW_JITTER, SHOES_SPEED, SIZES, SPAWN_Y, STAGE_SECONDS, Tuning, tuningFor, UFO_BEAM, UFO_ENTER, UFO_LEAVE,
   UFO_WARN, worldOf, WORLDS,
 } from './config';
@@ -43,6 +43,7 @@ export function createGame({ progress, age }: { progress: YokeProgress; age: num
     time: 0,
     fromStage: null,
     dist: 0,
+    fadeFrom: 0,
     player: { ...PLAYER_START },
     target: { ...PLAYER_START },
     obstacles: [],
@@ -117,8 +118,13 @@ function spawnRow(s: GameState, tuning: Tuning, y: number, rng: Rng): void {
   const free = spacing - MAX_OBSTACLE_H - ROW_JITTER * 2 - PLAYER_HIT_R * 2;
   const reach = (free / speed) * PLAYER_SPEED * 0.75;
   const edge = gap / 2 + 10;
-  const lo = Math.max(edge, s.lastGapX - reach);
-  const hi = Math.min(FIELD_W - edge, s.lastGapX + reach);
+  let lo = Math.max(edge, s.lastGapX - reach);
+  let hi = Math.min(FIELD_W - edge, s.lastGapX + reach);
+  // 撃ち終わるまでは、すき間がビームの向こう側へ行かないように
+  if (s.ufo && s.ufo.age < UFO_ENTER + UFO_WARN + UFO_BEAM) {
+    if (s.lastGapX < s.ufo.x) hi = Math.min(hi, s.ufo.x - BEAM_MARGIN);
+    else lo = Math.max(lo, s.ufo.x + BEAM_MARGIN);
+  }
   const gapX = lo + rng() * (hi - lo);
   s.lastGapX = gapX;
   s.rows.push({ y, gapX });
@@ -143,13 +149,14 @@ function spawnRow(s: GameState, tuning: Tuning, y: number, rng: Rng): void {
 // ビームを撃ってもよい場所（撃ち終わるまでに通るすき間の範囲の外）で、プレイヤーにいちばん近い所
 function pickUfoX(s: GameState, { speed, spacing }: Tuning): number | null {
   const travel = speed * (UFO_ENTER + UFO_WARN + UFO_BEAM);
-  const ahead = s.rows.filter(r => r.y < PLAYER_START.y + spacing).sort((a, b) => b.y - a.y);
-  // 通りすぎたばかりの列・次の列は必ず、そのあとは撃ち終わるまでに来る列とその次まで
-  const gaps = ahead.filter((r, i) => i < 2 || r.y > PLAYER_START.y - travel - spacing).map(r => r.gapX);
+  // プレイヤーがどの高さにいても、撃ち終わるまでに関わる列（通りすぎたばかりの列から、次に向かう列まで）。
+  // まだ出ていない列は、出すとき（spawnRow）にビームをさける
+  const gaps = s.rows
+    .filter(r => r.y > PLAYER_BOUNDS.minY - travel - spacing && r.y < PLAYER_BOUNDS.maxY + spacing)
+    .map(r => r.gapX);
   if (gaps.length === 0) return null;
-  const margin = PLAYER_W / 2 + BEAM_HALF_W + 25;
-  const left = Math.min(...gaps) - margin;
-  const right = Math.max(...gaps) + margin;
+  const left = Math.min(...gaps) - BEAM_MARGIN;
+  const right = Math.max(...gaps) + BEAM_MARGIN;
   const options = [Math.min(s.player.x, left), Math.max(s.player.x, right)].filter(x => x >= 50 && x <= FIELD_W - 50);
   options.sort((a, b) => Math.abs(a - s.player.x) - Math.abs(b - s.player.x));
   return options[0] ?? null;
@@ -188,6 +195,7 @@ function touches(s: GameState, o: Obstacle): boolean {
 function passStage(s: GameState, events: GameEvent[]): void {
   s.pad!.passed = true;
   s.fromStage = s.stage;
+  s.fadeFrom = s.dist;
   enterStage(s, s.pad!.nextStage);
   s.stars++;
   events.push('star');
@@ -206,6 +214,11 @@ function checkPad(s: GameState, events: GameEvent[]): void {
   if (!pad.passed && (on || pad.y - PAD_H / 2 > s.player.y)) passStage(s, events);
   if (on && !pad.used) {
     pad.used = true;
+    // 通りすぎてから追いかけて踏んだときは、もう次の列が来ている。残すと再開後の列と重なる
+    s.obstacles = [];
+    s.rows = [];
+    s.ufo = null;
+    s.lastGapX = s.player.x;
     s.saveStage = pad.nextStage;
     s.uses = usesOf(s.item);
     s.flyLeft = 0;

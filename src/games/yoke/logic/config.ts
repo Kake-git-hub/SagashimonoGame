@@ -11,7 +11,8 @@ export const QUIET_SECONDS = 2;    // 再開・ステージのはじめに、何
 export const PLAYER_START = { x: FIELD_W / 2, y: 640 };
 export const PLAYER_W = 56;        // 見た目の幅
 export const PLAYER_HIT_R = 18;    // 当たり判定の半径（見た目より小さい）
-export const PLAYER_BOUNDS = { minX: 30, maxX: FIELD_W - 30, minY: 170, maxY: FIELD_H - 40 };
+// 上の半分へは行けない（出てきたものが、見る間もなく当たるのを防ぐ。ビームの公平さもこれが前提）
+export const PLAYER_BOUNDS = { minX: 30, maxX: FIELD_W - 30, minY: 400, maxY: FIELD_H - 40 };
 export const PLAYER_SPEED = 480;
 export const SHOES_SPEED = 760;
 
@@ -28,6 +29,8 @@ export const UFO_WARN = 1;
 export const UFO_BEAM = 0.5;
 export const UFO_LEAVE = 0.7;
 export const BEAM_HALF_W = 22;
+
+export const BEAM_MARGIN = PLAYER_W / 2 + BEAM_HALF_W + 25; // すき間の中心とビームを、これだけ離す
 
 export const ROW_JITTER = 15;
 

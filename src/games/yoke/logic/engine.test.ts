@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GameEvent, GameState, YokeProgress } from '../types';
 import { closeGift, createGame, leaveRest, retry, selectItem, step, toProgress, flap } from './engine';
 import {
-  FLY_SECONDS, MAX_OBSTACLE_H, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_W, ROW_JITTER, SHOES_SPEED, SIZES, STAGE_SECONDS, tuningFor,
+  FLY_SECONDS, MAX_OBSTACLE_H, PLAYER_BOUNDS, PLAYER_HIT_R, PLAYER_SPEED, PLAYER_START, PLAYER_W, ROW_JITTER, SHOES_SPEED, SIZES, STAGE_SECONDS, tuningFor,
 } from './config';
 
 const DT = 1 / 60;
@@ -175,11 +175,30 @@ describe('公平さ', () => {
       expect(s.ufo).toBeNull();
     }
   });
-  it('くつなしでも必ずよけられる。すき間は幅の 2 倍以上（全年齢・4 周）', () => {
+  it('通りすぎた休憩を追いかけて踏んでも、列が重ならず、すすむのあと 2 秒は何も来ない', () => {
+    for (const age of [3, 6, 9]) {
+      const s = game({}, age);
+      const rng = seeded(11);
+      s.player.y = s.target.y = PLAYER_BOUNDS.minY;
+      while (s.stage === 0 && s.mode === 'run') { steer(s, false); step(s, DT, rng); }
+      while (s.pad!.y < 520 && s.mode === 'run') { steer(s, false); step(s, DT, rng); }
+      expect(s.mode).toBe('run');
+      while (s.mode === 'run') { s.target = { x: s.pad!.x, y: s.pad!.y + 40 }; step(s, DT, rng); }
+      expect(s.mode).toBe('rest');
+      leaveRest(s);
+      for (let t = 0; t < 1.95; t += DT) step(s, DT, rng);
+      for (const o of s.obstacles) expect(o.y + SIZES[o.kind].h / 2).toBeLessThanOrEqual(0);
+      for (let i = 0; i < 300; i++) { steer(s, false); step(s, DT, rng); }
+      expect(s.rows.length).toBeGreaterThan(1);
+      s.rows.slice(1).forEach((r, i) => expect(s.rows[i].y - r.y).toBeGreaterThan(tuningFor(age, 1).spacing - 10));
+    }
+  });
+  it.each([PLAYER_BOUNDS.minY, 520, PLAYER_START.y, PLAYER_BOUNDS.maxY])('高さ %i でも、くつなしで必ずよけられる。すき間は幅の 2 倍以上（全年齢・4 周）', y => {
     let ufos = 0;
     for (const age of [3, 6, 9]) for (let stage = 0; stage < 20; stage++) for (let seed = 0; seed < 12; seed++) {
       const s = game({ saveStage: stage }, age);
       const rng = seeded(seed * 1000 + stage);
+      s.player.y = s.target.y = y;
       const gap = tuningFor(age, stage).gap;
       expect(gap).toBeGreaterThanOrEqual(PLAYER_W * 2);
       let had = false;

@@ -39,6 +39,13 @@ const KEYS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 };
 
+// 1 本目の指で画面をさわったまま、別の指でボタンを押したとき、iOS は click を出さないことがあるので、指を離したところで受ける
+const tap = (enabled: boolean, action: () => void) => ({
+  disabled: !enabled,
+  onClick: action,
+  onPointerUp: (e: React.PointerEvent) => { if (enabled && !e.isPrimary) action(); },
+});
+
 export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<View | null>(null);
@@ -135,7 +142,8 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
   // なぞった分だけ動く。使うのは最初にふれた指だけ
   const dragRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (dragRef.current) return;
+    // isPrimary なら、ほかの指はもう無い（前の指を離した知らせが届かなかったときも、ここで持ち直す）
+    if (dragRef.current && !e.isPrimary) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
     game.target = { ...game.player };
@@ -184,7 +192,7 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
       <div className="yoke-hud">
         <span className="yoke-chip" aria-label={`ほし ${hud.stars}こ`}>⭐ {hud.stars}</span>
         <span className="yoke-chip" key={hud.stage}>{world.emoji} {world.name}</span>
-        <button className="yoke-chip" onClick={() => setPaused(true)} disabled={hud.mode !== 'run' || paused} aria-label="いちじていし">⏸</button>
+        <button className="yoke-chip" {...tap(hud.mode === 'run' && !paused, () => setPaused(true))} aria-label="いちじていし">⏸</button>
       </div>
       {hud.mode === 'run' && <div className="yoke-banner" key={hud.stage}>つぎは {world.name}！</div>}
 
@@ -205,8 +213,8 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
         <div className="yoke-overlay" role="dialog" aria-label="いちじていし">
           <div className="yoke-card">
             <h2>⏸ ひとやすみ</h2>
-            <button className="yoke-main" disabled={!ready} onClick={() => setPaused(false)}>▶ つづける</button>
-            <button className="yoke-sub" disabled={!ready} onClick={onBack}>おわる</button>
+            <button className="yoke-main" {...tap(ready, () => setPaused(false))}>▶ つづける</button>
+            <button className="yoke-sub" {...tap(ready, onBack)}>おわる</button>
             <p className="yoke-note">おわると、つぎは さいごの きゅうけいから だよ</p>
           </div>
         </div>
@@ -217,8 +225,8 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
             <h2>⛺ きゅうけい</h2>
             <p>ここまで セーブしたよ！ つぎは {world.emoji} {world.name}</p>
             <ItemPicker stars={hud.stars} selected={hud.item} disabled={!ready} onSelect={handleSelect} />
-            <button className="yoke-main" disabled={!ready} onClick={act(leaveRest)}>▶ すすむ</button>
-            <button className="yoke-sub" disabled={!ready} onClick={onBack}>おわる</button>
+            <button className="yoke-main" {...tap(ready, act(leaveRest))}>▶ すすむ</button>
+            <button className="yoke-sub" {...tap(ready, onBack)}>おわる</button>
           </div>
         </div>
       )}
@@ -229,7 +237,7 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
             <p>ほしを {hud.stars}こ あつめたよ</p>
             <div className="yoke-gift">{itemInfo(hud.gift).emoji}</div>
             <p><strong>{itemInfo(hud.gift).name}</strong><br />{itemInfo(hud.gift).description}</p>
-            <button className="yoke-main" disabled={!ready} onClick={act(closeGift)}>やったー！</button>
+            <button className="yoke-main" {...tap(ready, act(closeGift))}>やったー！</button>
           </div>
         </div>
       )}
@@ -238,8 +246,8 @@ export function YokeGameScreen({ progress, age, avatar, onSave, onBack }: Props)
           <div className="yoke-card">
             <h2>💥 あれれ！</h2>
             <p>{hud.saveStage === 0 ? 'さいしょから もういちど' : `${saved.emoji} ${saved.name}の まえの きゅうけいから もういちど`}</p>
-            <button className="yoke-main" disabled={!ready} onClick={act(retry)}>🔁 もういちど</button>
-            <button className="yoke-sub" disabled={!ready} onClick={onBack}>おわる</button>
+            <button className="yoke-main" {...tap(ready, act(retry))}>🔁 もういちど</button>
+            <button className="yoke-sub" {...tap(ready, onBack)}>おわる</button>
           </div>
         </div>
       )}

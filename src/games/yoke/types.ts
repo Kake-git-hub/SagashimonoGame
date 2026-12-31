@@ -45,6 +45,7 @@ export interface GameState {
   time: number;             // このステージに入ってからの秒数
   fromStage: number | null; // 背景の移り変わり用: 前のステージ
   dist: number;             // 背景を流すための、進んだ距離
+  fadeFrom: number;         // 背景が移り変わりはじめたときの dist
   player: { x: number; y: number };
   target: { x: number; y: number }; // 向かう先（指の動きで決まる）
   obstacles: Obstacle[];

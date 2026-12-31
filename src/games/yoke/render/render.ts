@@ -14,7 +14,7 @@ export interface View {
 }
 
 const MAX_TOP_MARGIN = 250; // ものが出てくる所（SPAWN_Y）が見えないように
-const FADE_SECONDS = 4;
+const FADE_DISTANCE = 750; // 背景が移り変わる間に進む距離（約 4 秒）
 
 export function layout(width: number, height: number): View {
   const scale = Math.min(width / FIELD_W, height / FIELD_H);
@@ -77,7 +77,7 @@ export function render(
   const b = view.bounds;
   ctx.setTransform(k, 0, 0, k, view.offsetX * dpr, view.offsetY * dpr);
   const world = worldOf(s.stage).id;
-  const fade = s.fromStage === null ? 1 : Math.min(1, s.time / FADE_SECONDS);
+  const fade = s.fromStage === null ? 1 : Math.min(1, (s.dist - s.fadeFrom) / FADE_DISTANCE);
   if (fade < 1) drawBackground(ctx, worldOf(s.fromStage!).id, b, s.dist);
   ctx.globalAlpha = fade;
   drawBackground(ctx, world, b, s.dist);
