@@ -126,7 +126,7 @@ export function KobitoGameScreen({ course, kobito, age, onEvent, onAgain, onBack
             <h2>📣 はっぴょう！</h2>
             <div className="kobito-result-row">
               <img className="kobito-result-who" src={IMAGES[kobito]} alt="" />
-              <p>{got.length > 0 ? <>ぜんぶで <b>{got.length}</b>こ！<br />とれたね、おめでとう！</> : <>ゴールまで はしりきったね！<br />つぎは タップで とってみよう</>}</p>
+              <p>{got.length > 0 ? <>ぜんぶで <b>{got.length}</b>こ！<br />おめでとう！</> : <>ゴールまで はしりきったね！<br />つぎは タップで とってみよう</>}</p>
               <img className="kobito-result-who" src={IMAGES.hime} alt="" />
             </div>
             {ITEM_KINDS.filter(kind => counts[kind] > 0).map(kind => (
