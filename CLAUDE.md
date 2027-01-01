@@ -12,6 +12,7 @@
 | ネジはずし | `src/games/neji/` | 3D 図形のネジをタップで外し、色ごとのボックスに集めるパズル。詳細は `docs/ネジはずし開発ガイド.md` |
 | よけよけロード | `src/games/yoke/` | 上から流れてくるものをよける、終わりのない縦スクロール。⛺ きゅうけいを踏むとセーブ、ぶつかると最後に踏んだ休憩へ戻る。ステージのはじめに計算（筆算）を出し、流れてくる数字から答えを取ると星（`logic/math.ts`。おうちのひと設定の `yokeMath` で切れる）。星 10〜40 個をアイテムと交換（星は 0 に戻る。`logic/items.ts`）。左右に分けて 2 人で競争もできる（`logic/race.ts`、設計は `docs/superpowers/specs/2026-12-31-yoke-race-design.md`）。設計は `docs/superpowers/specs/2026-12-31-yoke-scroll-game-design.md` |
 | ぐんぐん やまのぼり | `src/games/yama/` | 左右を交互に、タイミングよくタップして、スイングしながら山を登る。ぴったりほど大きく登り、外すと少しずり落ちる（⛺より下には落ちない）。山は 5 つで、頂上に旗を立てると次が開く。設計は `docs/superpowers/specs/2026-12-31-yama-climbing-game-design.md` |
+| こびとげーむ | `src/games/kobito/` | 子どもが紙に描いた 6 人のこびとから選び、自動で右へ走りながらタップでジャンプ（空中でもう 1 回）して、ブルーベリー・ニンジン・ハートを集める横スクロール。失敗なし。取ったものは左の「はっぴょう」の窓に出る。コースは 3 つ。絵は写真から `scripts/kobito/cut.py` で切り抜いた `images/*.webp`。設計は `docs/superpowers/specs/2027-01-01-kobito-game-design.md` |
 | マジックメイクミラー | `src/games/makeup/` + `public/makeup/` | インカメラの顔を指でなぞっておけしょうを塗り（ためす。顔認識（MediaPipe、478 点）の顔メッシュに貼るので、塗った所が顔に付いてくる）、塗る場所と向きを矢印で案内し（おしえて）、顔型から提案する（ていあん）。本来は単体アプリにしたいものの試作。詳細は `docs/お化粧アプリ開発ガイド.md` |
 
 共通部分: `src/App.tsx`（プロフィール選択/ホーム/おうちのひと設定/各ゲームの薄いルーター）、`src/screens/HomeScreen.tsx`、`src/services/pwaUpdateService.ts`（PWA 自動更新）、`src/sw.ts`（Service Worker）。
@@ -44,6 +45,7 @@ bash scripts/e2e/run.sh yoke-smoke   # よけよけロードを縦・横・ス�
 bash scripts/e2e/run.sh yoke-race    # よけよけロードの ふたりで きょうそう: 2 本の指で同時に操作 → ぶつかって止まる → ゴール → 再戦、1 人用の保存が変わらないこと
 bash scripts/e2e/run.sh yoke-math    # よけよけロードの計算: 筆算 → 数字を取る（正解・まちがい）→ 次の問題、設定でオフ、レベルごとのスクリーンショット
 bash scripts/e2e/run.sh yama-smoke   # ぐんぐん やまのぼりを縦・横・スマホで: 登る → 外す → 一時停止 → ⛺ → つづきから → 頂上 → 次の山、各山のスクリーンショット
+bash scripts/e2e/run.sh kobito-smoke # こびとげーむを縦・横・スマホで: こびとを選ぶ → ジャンプで取る → 一時停止 → ゴール → はっぴょう、各コースのスクリーンショット
 bash scripts/e2e/run.sh offline      # サーバーを止めて、さがしもの（絵も）・ネジはずし・マジックメイクミラーがオフラインで遊べるか
 bash scripts/e2e/run.sh makeup-smoke # 偽カメラで マジックメイクミラーの はじめに → ミラー → もどる（カメラが止まるか）、レイアウト、デバッグログ、落ちたあとの案内
 bash scripts/e2e/run.sh makeup-face  # 顔写真で顔認識 → なぞって塗る（鏡像・近づいた映像・けしゴム）→ おしえて → ていあん の流れ（写真は初回にダウンロード、ffmpeg が要る）
@@ -62,7 +64,7 @@ push 前に `npm run build` / `npm run lint` / `npm test` を通す。CI（`.git
 
 ## 守ること
 
-- 既存ユーザーのデータを壊さない: localStorage のキー接頭辞（`sagashimono_` / `neji_` / `yoke_` / `yama_` / `makeup_`）と IndexedDB 名 `sagashimono_db` は変えない。プロフィールごとの保存は `profileStorageKey(base)` を通す（最初のプロフィールは従来キーをそのまま使い、2 人目以降は `__<id>` が付く）。プラットフォーム共通の設定は `asobi_` 接頭辞
+- 既存ユーザーのデータを壊さない: localStorage のキー接頭辞（`sagashimono_` / `neji_` / `yoke_` / `yama_` / `kobito_` / `makeup_`）と IndexedDB 名 `sagashimono_db` は変えない。プロフィールごとの保存は `profileStorageKey(base)` を通す（最初のプロフィールは従来キーをそのまま使い、2 人目以降は `__<id>` が付く）。プラットフォーム共通の設定は `asobi_` 接頭辞
 - リポジトリ名と `base: '/SagashimonoGame/'` は変えない（PWA の登録パスが壊れる）
 - `public/sw.js` / `public/manifest.json` は作らない（ビルドで生成される。manifest は `vite.config.ts` で編集）
 - オフラインで全部遊べる状態を保つ: ゲームが読み込むファイル（JS/CSS/JSON/さがしものの絵 webp など）は `vite.config.ts` の `injectManifest.globPatterns` で事前キャッシュに入れる。新しい種類のファイルを足したら `bash scripts/e2e/run.sh offline` で確認する。例外はマジックメイクミラーの顔認識（wasm 約 14MB とモデル約 4MB）で、`src/sw.ts` の実行時キャッシュ（`makeup-model`）に「初めて開いたとき」に入れる（初回だけオンラインが要る）
@@ -84,6 +86,7 @@ push 前に `npm run build` / `npm run lint` / `npm test` を通す。CI（`.git
 - レシピ（`public/makeup/recipes/`）や領域の番号を変えたら `npm test`（`recipes.test.ts` / `regions.test.ts`）を通す。顔の点の番号は `logic/regions.ts` にだけ書く
 - よけよけロードは「必ずよけられる」ことを `logic/engine.test.ts` のロボットが確かめている（全年齢・4 周・多数の乱数）。速さ・数・大きさは `logic/config.ts` で調整し、テストを弱めない。`logic/` は DOM に依存させず、毎フレームの状態を React の state に入れない
 - ぐんぐん やまのぼりは「連打では登れない」「少しずれる子でも登りきれる」ことを `logic/engine.test.ts` のロボットが確かめている（全年齢・全部の山）。揺れの速さ・タイミングの幅・高さは `logic/config.ts` で調整し、テストを弱めない。つかんだあと・ずり落ちたあとの揺れは、必ずいちばん遠い所から始める（連打を外しにする仕組み）
+- こびとげーむは「失敗なし・アイテムは全部取れる・少しずれても 8 割取れる・走るだけでは取れない」ことを `logic/engine.test.ts` のロボットが確かめている。速さ・高さは `logic/config.ts` で調整し、テストを弱めない。こびとの絵は子どもが描いた線のまま使い、描き直さない
 - ホーム画面など軽い画面から three.js に依存するモジュールを import しない（`src/games/neji/logic/geometry.ts` 等）。ネジはずしは `React.lazy` で別チャンクにしてある
 - ネジはずしのステージ JSON を追加・変更したら `npm run validate:neji` を通す。検証を弱めてごまかさない（解けないステージを配布しないための仕組み）。底面（`dir: [0,-1,0]`）にもネジを置き、外側のパーツを外さないと取れないネジ（ふた・上の段・前の画）を多めに入れる
 - ネジの色は手で決めず `npm run gen:neji`（`logic/colorize.ts`）で混ぜる。同じ色が近くに固まると簡単になりすぎる。新しいお題は `scripts/neji/stages.ts` に形だけ書く（`scripts/neji/README.md`）

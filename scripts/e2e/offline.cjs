@@ -107,6 +107,15 @@ const brokenImages = page => page.$$eval('img', imgs => imgs.filter(i => !i.comp
   await page.waitForSelector('.yama-canvas', { timeout: 15000 });
   console.log('offline yama OK');
 
+  await page.goto(BASE);
+  await page.waitForSelector('text=あそぶゲームをえらんでね', { timeout: 15000 });
+  await page.click('text=こびとげーむ');
+  await page.click('button[aria-label="そうげんへ いく"]', { timeout: 15000 });
+  await page.waitForSelector('.kobito-canvas', { timeout: 15000 });
+  broken = await brokenImages(page);
+  console.log('offline kobito OK / 絵（出なかった数）:', broken.length);
+  if (broken.length) ok = false;
+
   await page.goto(`${BASE}?makeupdebug=1`);
   await page.waitForSelector('text=あそぶゲームをえらんでね', { timeout: 15000 });
   await openMirror();

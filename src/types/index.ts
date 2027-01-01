@@ -175,7 +175,7 @@ export type ScreenMode = 'list' | 'game' | 'editor' | 'hunt';
 // === プラットフォーム（あそびひろば）共通 ===
 
 // 収録ゲームの ID
-export type GameId = 'sagashimono' | 'neji' | 'makeup' | 'yoke' | 'yama';
+export type GameId = 'sagashimono' | 'neji' | 'makeup' | 'yoke' | 'yama' | 'kobito';
 
 // ホーム画面に表示するゲーム情報
 export interface GameInfo {
@@ -226,6 +226,14 @@ export const GAME_INFO: Record<GameId, GameInfo> = {
     description: 'みぎ、ひだりと タイミングよくタップして、てっぺんまでのぼろう！',
     emoji: '🧗',
     gradient: 'linear-gradient(135deg, #81d4fa 0%, #5c6bc0 100%)',
+    available: true,
+  },
+  kobito: {
+    id: 'kobito',
+    name: 'こびとげーむ',
+    description: 'すきな こびとで はしって ジャンプ！ おいしいものを あつめよう！',
+    emoji: '🫐',
+    gradient: 'linear-gradient(180deg, #cdeaf7 0%, #b9df8b 100%)',
     available: true,
   },
 };

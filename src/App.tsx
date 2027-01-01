@@ -22,6 +22,8 @@ const MakeupApp = lazy(() => import('./games/makeup/MakeupApp'));
 const YokeApp = lazy(() => import('./games/yoke/YokeApp'));
 // ぐんぐん やまのぼりも、選ばれたときだけ読み込む
 const YamaApp = lazy(() => import('./games/yama/YamaApp'));
+// こびとげーむも、選ばれたときだけ読み込む
+const KobitoApp = lazy(() => import('./games/kobito/KobitoApp'));
 
 // アプリ全体の画面: プロフィール選択 / ホーム（ゲーム選択）/ おうちのひと設定 / いずれかのゲーム
 type AppScreen = 'profile' | 'home' | 'parent' | GameId;
@@ -157,6 +159,14 @@ function App() {
       content = (
         <Suspense fallback={<LoadingScreen />}>
           <YamaApp onExit={goHome} />
+        </Suspense>
+      );
+      break;
+
+    case 'kobito':
+      content = (
+        <Suspense fallback={<LoadingScreen />}>
+          <KobitoApp onExit={goHome} />
         </Suspense>
       );
       break;

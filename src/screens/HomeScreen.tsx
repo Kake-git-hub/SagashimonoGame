@@ -6,6 +6,8 @@ import { fetchStageList } from '../games/neji/services/stageService';
 import { getNejiProgress } from '../games/neji/services/nejiStorageService';
 import { getYokeProgress } from '../games/yoke/services/yokeStorageService';
 import { getYamaProgress } from '../games/yama/services/yamaStorageService';
+import { getKobitoProgress } from '../games/kobito/services/kobitoStorageService';
+import kobitoImage from '../games/kobito/images/kiiro.webp';
 import { useIsTablet } from '../hooks/useMediaQuery';
 import { Profile } from '../services/profileService';
 import { applyPwaUpdate, checkForUpdate } from '../services/pwaUpdateService';
@@ -90,9 +92,10 @@ export function HomeScreen({ profile, onSelectGame, onSwitchProfile, onOpenParen
     return () => { cancelled = true; };
   }, []);
 
-  const games: GameId[] = ['sagashimono', 'neji', 'yoke', 'yama', 'makeup'];
+  const games: GameId[] = ['sagashimono', 'neji', 'yoke', 'yama', 'kobito', 'makeup'];
   const yokeStars = getYokeProgress().stars;
   const yamaFlags = getYamaProgress().flags;
+  const kobitoItems = Object.values(getKobitoProgress().total).reduce((a, b) => a + b, 0);
   const buildTime = new Date(__BUILD_TIME__).toLocaleString('ja-JP', {
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
   });
@@ -126,7 +129,9 @@ export function HomeScreen({ profile, onSelectGame, onSwitchProfile, onOpenParen
                 aria-label={`${info.name}であそぶ`}
               >
                 <div style={{ ...styles.cardVisual, background: info.gradient }}>
-                  <span style={styles.cardEmoji}>{info.emoji}</span>
+                  {gameId === 'kobito'
+                    ? <img src={kobitoImage} alt="" style={styles.cardImage} />
+                    : <span style={styles.cardEmoji}>{info.emoji}</span>}
                   {!info.available && (
                     <span style={styles.comingSoonBadge}>じゅんびちゅう</span>
                   )}
@@ -141,6 +146,7 @@ export function HomeScreen({ profile, onSelectGame, onSwitchProfile, onOpenParen
                   )}
                   {gameId === 'yoke' && yokeStars > 0 && <p style={styles.cardCount}>⭐ {yokeStars}</p>}
                   {gameId === 'yama' && yamaFlags > 0 && <p style={styles.cardCount}>🚩 {yamaFlags}</p>}
+                  {gameId === 'kobito' && kobitoItems > 0 && <p style={styles.cardCount}>🥕 {kobitoItems}こ とったよ</p>}
                 </div>
               </button>
             );
@@ -269,6 +275,9 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '5rem',
     lineHeight: 1,
     filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.25))',
+  },
+  cardImage: {
+    height: '130px',
   },
   comingSoonBadge: {
     position: 'absolute',
